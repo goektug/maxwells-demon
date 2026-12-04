@@ -1,0 +1,8 @@
+d=2 L=8 cells=64 T=2 p=K_d=0.4444: found in 0.1 s (forward 2 ms, vars 13305), verified True
+d=3 L=4 cells=64 T=2 p=K_d=0.2222: found in 14.0 s (forward 3 ms, vars 84340), verified True
+d=4 L=3 cells=81 T=1 p=K_d=0.1481: found in 4.2 s (forward 5 ms, vars 443862), verified True
+d=4 L=3 cells=81 T=2 p=K_d=0.1481: found in 2.4 s (forward 11 ms, vars 887742), verified True
+d=2 L=16 cells=256 T=2 p=K_d=0.4444: found in 3.1 s (forward 10 ms, vars 53233), verified True
+d=3 L=6 cells=216 T=2 p=K_d=0.2222: timeout in 120.1 s (forward 9 ms, vars 285522), verified False
+d=4 L=4 cells=256 T=1 p=K_d=0.1481: timeout in 120.1 s (forward 15 ms, vars 1402320), verified False
+d=4 L=4 cells=256 T=2 p=K_d=0.1481: timeout in 120.1 s (forward 27 ms, vars 2804688), verified False
