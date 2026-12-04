@@ -339,7 +339,7 @@ Running forwards stays cheap: 27 ms for 2 steps of 4⁴ in plain Python. So addi
 
 **Open challenge** (`experiments/ea_challenge.json`). Three targets: 3D 5³ at p = 0.5, 3D 6³ at p = K₃ and 4D 4⁴ at p = K₄, each after 2 steps. Their starting lattices came from physical timing noise and were discarded, so nobody holds a shortcut. Any starting lattice that reproduces a target counts; check it with `python3 experiments/ea_challenge.py verify <name> <file>`.
 
-### Open problem: attack Equation Automata at full size
+### Open problem: attack Equation Automata at full size with a local patch attack
 
 The runs in the original repositories use side 100: 100² = 10,000 cells in 2D and 100³ = 1,000,000 in 3D. In 4D, side 100 would be 100⁴ = 100,000,000 cells; a lattice with the same 10,000 cells as the 2D runs is 10⁴. **Only the 2D case could be attacked here, and it fell in minutes.**
 
@@ -354,9 +354,16 @@ The runs in the original repositories use side 100: 100² = 10,000 cells in 2D a
 - **Size:** a generic SAT attack encodes the whole lattice. The variable count grows with cells × 3^d, so the encodings above exceed this machine's 8 GB, and the largest exceed any machine.
 - **Solver time:** already at 10³ and 12³ in 3D, one step was not solved within 5 minutes, nor was 4D 5⁴ within 10 minutes.
 
-**Why "too big to encode" is not security.** The rule is local: each cell after one step depends only on cells at most 2 away. A smarter attacker would invert small overlapping patches and stitch them together. That patch attack's cost may grow only in proportion to the number of cells, whatever the dimension. It has not been tried.
+**Why "too big to encode" is not security.** The rule is local: each cell after one step depends only on cells at most 2 away. A smarter attacker would invert small overlapping patches and stitch them together. That patch attack's cost may grow only in proportion to the number of cells, whatever the dimension. A simple slab-by-slab version was tried on the original 3D rule (`experiments/ea_patch.py`: 8³ in 42 s, 9³ in 97 s, 10³ in 557 s; 12³ not within 9 minutes). It still encodes the whole lattice, so it cannot reach 100³. A truly local patch attack, which encodes only one patch at a time, and any patch attack on the Frustrated Ising rule remain untried. They should be run before anyone calls the full-size targets hard.
 
-**The open problem.** Find any starting lattice that reaches a given lattice after 1 or 2 steps for 3D 100³ or 4D 10⁴ (2D 100² is solved above), with the rules in `experiments/ea_dimensions.py` and p = K_d. Or show that the attacker's cost grows exponentially with size and dimension while the defender's stays polynomial. Solutions to the smaller published targets (`experiments/ea_challenge.json`) are the place to start.
+**The open question: a truly local patch attack.** After one or two steps, every cell depends only on cells a few places away. So an attacker never needs the whole lattice in memory: encode one small window, solve it, fix the cells that can no longer change, slide the window on, and backtrack when two windows disagree. The memory stays the same at any size, and the time may grow only in proportion to the number of cells. The open question is:
+
+> **Can a truly local patch attack run Equation Automata backwards at full size (3D 100³ and 4D 10⁴; 2D 100² already falls to the plain solver in minutes), for the original rule and the Frustrated Ising rule, at 1 or 2 steps?**
+
+- **If yes, in reasonable time:** the automaton is not a one-way function at any size, and the open challenge falls with it.
+- **If it fails, or its cost grows exponentially with window size or lattice size:** that would be the first real evidence that frustration, dimension and size protect the automaton.
+
+The slab attack in `experiments/ea_patch.py` is a starting point but not the answer, because it still encodes the whole lattice. Attempts, code and timings are welcome as issues or pull requests; the published challenge targets (`experiments/ea_challenge.json`) are the place to start.
 
 **The physics points are not where the hardness is.** In both 2D and 3D, the hardest instances sit near p = 0.5, where the starting lattice carries the most information. sin²(π/8) is among the easiest densities, and β_c is no harder than its neighbours.
 
