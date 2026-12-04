@@ -204,7 +204,8 @@
   <table>
     <tbody>
       <tr><th>Lattice</th><td>n = 768, q = 3329, noise in −2…2</td></tr>
-      <tr><th>Estimated attack cost</th><td>2<sup>182</sup> classical, 2<sup>165</sup> quantum (primal attack, core-SVP method)</td></tr>
+      <tr><th>Estimated attack cost</th><td>2<sup>180</sup> classical, 2<sup>163.5</sup> quantum (dual attack, the cheaper one; core-SVP method)</td></tr>
+      <tr><th>Proofs</th><td>confidentiality from decision-LWE with an explicit bound; active attackers reduced to it by one-time tags</td></tr>
       <tr><th>Forging a tag</th><td>at most 2<sup>−138</sup> per attempt, against any computer</td></tr>
       <tr><th>Decryption failure</th><td>at most 2<sup>−62.5</sup> per envelope, and always detected</td></tr>
       <tr><th>Randomness</th><td>0.834 bits of min-entropy per raw bit (NIST SP 800-90B); 188 of 188 NIST SP 800-22 sub-tests passed</td></tr>
@@ -249,11 +250,11 @@ python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt 
 <section aria-labelledby="limits">
   <h2 id="limits">What it is not, yet</h2>
   <ul class="limits">
-    <li>Reviewed. The parts are textbook mathematics, but their combination has no formal proof and no outside review.</li>
-    <li>Fully costed. Only the primal lattice attack was estimated, not the dual attack.</li>
+    <li>Reviewed. The proofs cover one conversation against an outsider, and nobody outside has checked them yet.</li>
+    <li>Independently costed. Both lattice attacks were estimated with our own script, not the community estimator.</li>
     <li>Free of meetings. Trust rests on a secret shared in person, used up at 96 bytes per conversation.</li>
     <li>Immune to nuisance. An attacker can make a key expire by sending 8 junk envelopes.</li>
-    <li>Portable as is. The randomness must be re-assessed on every machine.</li>
+    <li>Portable as is. The randomness must be re-assessed on every machine, and its bound assumes independent raw bits.</li>
     <li>Hardened at the machine level. Python cannot promise constant time or wipe every short-lived value.</li>
     <li>Small. Keys are about 150 times larger than those of the ML-KEM standard.</li>
   </ul>

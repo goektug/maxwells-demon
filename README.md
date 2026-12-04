@@ -1,14 +1,42 @@
-**Website: https://goektug.github.io/maxwells-demon/**
-
 # Maxwell's Demon
+
+**Website: [goektug.github.io/maxwells-demon](https://goektug.github.io/maxwells-demon/)**
+
+## Changelog
+
+### 2026-12-04: security proofs and a randomness threat model
+
+Prompted by an outside review from Mistral's Le Chat assistant (see *Acknowledgements* below). No change to the scheme or its wire format (still version 3).
+
+- **Proofs (textbook, Section 7).** Theorem 1: confidentiality from decision-LWE, with the explicit bound Adv ≤ 128·ε(n, n) + n_b·ε(n, n + 128) + 2δ. Lemma: the exact forgery bound of the one-time tags, including how their 61-bit keys are read. Theorem 2: an attacker who controls the network gains only the tag-forgery odds on top. Insiders and composable models are listed as open.
+- **Dual attack estimated** (`tools/params.py`). It is slightly cheaper than the primal attack, so the estimate drops from 2^182 / 2^165 to **2^180 classical, 2^163.5 quantum**.
+- **Randomness threat model (textbook, Section 5.5).** Under independent raw bits, δ ≤ 2^-29.6 per conversation with the current 16-fold XOR, or 2^-78 with a 32-fold XOR. The section covers which attackers the health tests catch and which they don't: a bias down to about 0.68 bits per sample goes unnoticed.
+- **Textbook PDF** rebuilt with typeset formulas; the previous export showed raw LaTeX.
+- README and website updated to match.
+
+### First public release
+
+The scheme (wire format version 3), command-line tool, attack suite, memory scan, textbook and project page.
+
+## Acknowledgements
+
+**Mistral (Le Chat), review of 2026-12-04.** Mistral read the repository and wrote a critique that shaped this release. Its points, and what was done with each:
+
+| Mistral's point | Response |
+| --- | --- |
+| The physics framing is branding, not security; placing symbols at 45°/135°/225°/315° is 2-bit quantization plus noise | Agreed. Security rests on LWE alone; the README and textbook say so |
+| Jitter randomness is hard to justify; an attacker who models it better breaks everything downstream | Agreed; this is the main open risk. New textbook Section 5.5 bounds it under an explicit model and lists what remains |
+| Hand-rolled tags have "the same proof problem" | Not quite: the tags are a Wegman–Carter polynomial MAC with one-time keys, which is unconditionally secure. The bound is now written out as a lemma. Its one dependency is good randomness, which leads back to the point above |
+| One-time pre-shared secrets are operationally restrictive | Agreed; listed under Limits. A from-scratch lattice signature would remove it |
+| Suggested: rigorous entropy analysis; reduction to a stated assumption with concrete parameters; review by cryptographers | The first two are done in this release, as far as a model allows. The third is open, and reviews are welcome |
 
 A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.
 
 The receiver plays Maxwell's Demon. It holds a small secret that lets it sort noisy lattice values back onto four critical points; to everyone else the same values look like noise spread evenly around the circle. Every random number comes from CPU timing jitter, every secret lives in locked memory and is wiped after use, and nothing relies on outside cryptography libraries, hash functions or standards.
 
-> **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security argument is a sketch, not a proof. Do not protect real data with it.
+> **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security proofs (textbook, Section 7) have not been checked by anyone else. Do not protect real data with it.
 
-Project page: `index.html` (or the GitHub Pages site of this repository). Full textbook: `docs/textbook.pdf`.
+Full textbook: [`docs/textbook.pdf`](docs/textbook.pdf).
 
 ## How it works
 
@@ -112,7 +140,8 @@ Messages go in and come out as numpy views on locked memory (`securemem.SecureBu
 | | |
 | --- | --- |
 | Lattice | n = 768, q = 3329, noise in −2…2 |
-| Estimated attack cost (primal, core-SVP) | 2^182 classical, 2^165 quantum |
+| Estimated attack cost (core-SVP, cheaper of primal and dual) | 2^180 classical, 2^163.5 quantum (dual); primal 2^182, 2^165 |
+| Security proofs | IND-CPA from decision-LWE with an explicit bound; active attacker reduced to it via one-time tags (textbook, Section 7) |
 | Forging a tag | at most 2^-131 per attempt (public matrix), 2^-138 (public key), any computer |
 | Decryption failure | at most 2^-62.5 per envelope, and detected |
 | Randomness (test machine) | 0.834 bits of min-entropy per raw bit (NIST SP 800-90B); 188/188 NIST SP 800-22 sub-tests |
@@ -137,7 +166,7 @@ Messages go in and come out as numpy views on locked memory (`securemem.SecureBu
 
 ## Limits
 
-No composed security proof; the dual lattice attack is not estimated; authentication needs an in-person meeting; every message needs the receiver online to make a fresh key; an attacker can force a key to expire with 8 junk envelopes; randomness must be re-assessed on every machine; Python cannot guarantee constant time or wipe every transient value; keys are large (module lattices would shrink them more than 100-fold).
+Proofs cover one conversation against an outsider in a game-based model, not an insider or a composable model, and nobody outside has checked them; attack costs come from our own core-SVP script, not the community lattice estimator; the randomness bound (δ ≤ 2^-29.6 per conversation) assumes independent raw bits; authentication needs an in-person meeting; every message needs the receiver online to make a fresh key; an attacker can force a key to expire with 8 junk envelopes; randomness must be re-assessed on every machine (textbook, Section 5.5); Python cannot guarantee constant time or wipe every transient value; keys are large (module lattices would shrink them more than 100-fold).
 
 ## Author
 
