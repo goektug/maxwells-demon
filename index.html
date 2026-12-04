@@ -258,6 +258,88 @@ python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt 
   <h2 id="automaton">The automaton experiment: can it be run backwards?</h2>
   <p class="column">Could Equation Automata itself carry security? Only if it is hard to run backwards: given the lattice after a step, find any starting lattice that leads to it. A SAT solver plays the attacker on the exact rule, and every answer is verified by running it forwards. The encryption above does not depend on the outcome.</p>
   <p class="column"><strong>The Frustrated Ising automaton.</strong> In an Ising model, frustration means couplings that cannot all be satisfied at once. In Equation Automata, it means cells that receive both a 1 and a 0 in one step, so only the write order decides them. Lowering the von Neumann gate from 3 to 1 raises this from 14% to 23&ndash;28% of cells. The rule is Ising-inspired, not an Ising model: it has no energy function.</p>
+  <figure class="column" style="margin:1.5rem 0">
+    <img src="docs/frustrated-ising.png" width="1200" height="1500" style="width:100%;height:auto;border:1px solid #C6D0DA" alt="The Frustrated Ising automaton: a 6 by 6 by 6 lattice from real data with conflicted cells marked, a single cell receiving a 1 and a 0 from two neighbours, the square, cube and tesseract with 8, 26 and 80 neighbours, and the key numbers: 23 to 28 percent conflicted cells, 71 s versus 4 s to invert 5 by 5 by 5, over 10 minutes versus 7 s at 6 by 6 by 6.">
+  </figure>
+  <h3>Watch it run</h3>
+  <p class="column">The original 2D rule from <code>equation.py</code>, running live at its real size, 100 &times; 100, with p = cos&sup2;(&pi;/8). Magenta cells received both a 1 and a 0 in the step just taken, so only the write order decided them. The browser code was checked step by step against the Python original.</p>
+  <figure class="column" style="margin:1rem 0">
+    <canvas id="ea-canvas" width="500" height="500" style="width:100%;max-width:500px;height:auto;display:block;border:1px solid #C6D0DA;image-rendering:pixelated" role="img" aria-label="Equation Automata running on a 100 by 100 lattice; conflicted cells shown in magenta."></canvas>
+    <figcaption style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;align-items:center;margin-top:0.6rem;font-size:0.95rem">
+      <button type="button" id="ea-play">Pause</button>
+      <button type="button" id="ea-new">New lattice</button>
+      <span><span style="display:inline-block;width:0.8em;height:0.8em;background:#586474;vertical-align:-0.05em"></span> live</span>
+      <span><span style="display:inline-block;width:0.8em;height:0.8em;background:#B3245F;vertical-align:-0.05em"></span> decided by write order</span>
+      <span id="ea-stats" aria-live="polite"></span>
+    </figcaption>
+  </figure>
+<script>
+(function () {
+// Equation Automata, 2D, exactly as equation.py: raster order, threefold z loop, later writes overwrite.
+function eaStep(c, L, Q, out, g0, g1) {
+  out.fill(0); g0.fill(0); g1.fill(0);
+  const I = (x, y) => ((x + L) % L) * L + ((y + L) % L);
+  const w = (i, v) => { out[i] = v; if (v) g1[i] = 1; else g0[i] = 1; };
+  for (let x = 0; x < L; x++) {
+    const xm = (x - 1 + L) % L, xp = (x + 1) % L;
+    for (let y = 0; y < L; y++) {
+      const ym = (y - 1 + L) % L, yp = (y + 1) % L;
+      const g = c[xm*L+ym] + c[xm*L+y] + c[xm*L+yp] + c[x*L+ym] + c[x*L+yp] + c[xp*L+ym] + c[xp*L+y] + c[xp*L+yp];
+      if (c[x*L+y] === 0) { w(x*L+y, g <= 6 ? 0 : 1); continue; }
+      const m = c[xm*L+yp] + c[x*L+yp] + c[xp*L+yp], n = c[xm*L+ym] + c[x*L+ym] + c[xp*L+ym];
+      const k = c[xp*L+ym] + c[xp*L+y] + c[xp*L+yp], l = c[xm*L+ym] + c[xm*L+y] + c[xm*L+yp];
+      for (let z = -1; z <= 1; z++) {
+        const yz = (y + z + L) % L;
+        if (m === 1) w(x*L+yp, 1);
+        if (n === 1) w(x*L+ym, 1);
+        if (k === 0 && (m <= 1 || n <= 1)) w(xp*L+yz, 1);
+        if (l === 1 && (m > 1 || n > 1)) w(xm*L+yz, 0);
+        w(x*L+y, g <= 6 ? 1 : 0);
+        if (g / 8 > Q) w(xp*L+y, 1); else if (g / 8 < Q) w(xm*L+y, 1); else w(x*L+y, 1);
+      }
+    }
+  }
+}
+
+  const L = 100, P = 0.5 + 1 / (2 * Math.sqrt(2)), Q = (1 - P) * P, S = 5;
+  const cv = document.getElementById("ea-canvas"), cx = cv.getContext("2d");
+  const play = document.getElementById("ea-play"), stats = document.getElementById("ea-stats");
+  let c, out = new Int8Array(L * L), g0 = new Int8Array(L * L), g1 = new Int8Array(L * L), t, seen, running, timer, done;
+  function draw(conf) {
+    cx.fillStyle = "#FFFFFF"; cx.fillRect(0, 0, L * S, L * S);
+    for (let i = 0; i < L * L; i++) {
+      const col = conf && conf[i] ? "#B3245F" : (c[i] ? "#586474" : null);
+      if (col) { cx.fillStyle = col; cx.fillRect(Math.floor(i / L) * S, (i % L) * S, S, S); }
+    }
+  }
+  function reset() {
+    c = new Int8Array(L * L); for (let i = 0; i < L * L; i++) c[i] = Math.random() < P ? 1 : 0;
+    t = 0; seen = new Map([[c.join(""), 0]]); done = false; draw(null);
+    stats.textContent = "step 0, density " + (c.reduce((a, b) => a + b, 0) / (L * L)).toFixed(2);
+  }
+  function tick() {
+    if (done) return;
+    eaStep(c, L, Q, out, g0, g1); c = Int8Array.from(out); t++;
+    let nconf = 0; const conf = new Int8Array(L * L);
+    for (let i = 0; i < L * L; i++) if (g0[i] && g1[i]) { conf[i] = 1; nconf++; }
+    draw(conf);
+    const key = c.join(""); let msg = "";
+    if (seen.has(key)) { done = true; msg = " — settled into a cycle of period " + (t - seen.get(key)) + " after " + seen.get(key) + " steps"; stop(); }
+    else seen.set(key, t);
+    stats.textContent = "step " + t + ", density " + (c.reduce((a, b) => a + b, 0) / (L * L)).toFixed(2) + ", decided by write order " + (100 * nconf / (L * L)).toFixed(0) + "%" + msg;
+  }
+  function start() { if (!running && !done) { running = true; play.textContent = "Pause"; timer = setInterval(tick, 160); } }
+  function stop() { running = false; play.textContent = done ? "Finished" : "Play"; clearInterval(timer); }
+  play.addEventListener("click", () => { if (done) { reset(); start(); } else if (running) stop(); else start(); });
+  document.getElementById("ea-new").addEventListener("click", () => { stop(); reset(); start(); });
+  reset();
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) { stop(); }
+  else if ("IntersectionObserver" in window) {
+    new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) start(); else if (running) stop(); }), { threshold: 0.3 }).observe(cv);
+  } else start();
+})();
+</script>
   <table>
     <thead><tr><th>Lattice (one step)</th><th>Original rule</th><th>Frustrated Ising</th></tr></thead>
     <tbody>
