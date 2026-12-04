@@ -1,0 +1,5 @@
+L,cells,run,status,seconds,verified
+64,4096,0,found,41,1
+64,4096,1,found,37,1
+64,4096,2,found,39,1
+100,10000,1,found,186,1
