@@ -1,0 +1,3 @@
+numpy>=1.26
+# optional, for the evaluation tools and physics experiments:
+# mpmath, fpylll, cysignals, matplotlib, numba, scipy

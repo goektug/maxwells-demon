@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maxwell's Demon: lattice cryptography on the Ising critical points</title>
+<meta name="description" content="A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F2F5F7;
+    --chamber: #E4EAF0;
+    --ink: #17202C;
+    --muted: #586474;
+    --rule: #C6D0DA;
+    --ferro: #2B59C3;
+    --antiferro: #B3245F;
+    --scatter: #8A96A5;
+    --measure: 40rem;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "STIX Two Text", "Cambria", Georgia, serif;
+    font-size: 1.125rem;
+    line-height: 1.62;
+  }
+  a { color: var(--ferro); text-underline-offset: 0.18em; }
+  a:hover { color: var(--antiferro); }
+  :focus-visible { outline: 3px solid var(--ferro); outline-offset: 3px; border-radius: 2px; }
+
+  .page { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+  .column { max-width: var(--measure); }
+
+  header.hero { padding: 4.5rem 0 1rem; }
+  .hero h1 {
+    font-size: clamp(3rem, 9vw, 6.25rem);
+    line-height: 0.95;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0 0 1.25rem;
+  }
+  .hero .lede { font-size: 1.375rem; line-height: 1.5; margin: 0 0 1.25rem; max-width: 36rem; }
+  .status {
+    display: inline-block;
+    border-left: 3px solid var(--antiferro);
+    padding: 0.15rem 0 0.15rem 0.85rem;
+    color: var(--muted);
+    font-size: 1rem;
+    margin: 0 0 1.75rem;
+  }
+  .links { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin: 0; padding: 0; list-style: none; font-size: 1.0625rem; }
+
+  /* the box */
+  figure.box { margin: 2.5rem 0 4rem; }
+  .box svg { width: 100%; height: auto; display: block; }
+  .box figcaption { max-width: var(--measure); color: var(--muted); font-size: 1rem; margin-top: 0.9rem; }
+  .box button {
+    font: inherit; font-size: 0.95rem; color: var(--ink); background: transparent;
+    border: 1px solid var(--rule); border-radius: 999px; padding: 0.2rem 0.9rem; margin-left: 0.4rem; cursor: pointer;
+  }
+  .box button:hover { border-color: var(--ink); }
+  .dot { transition: transform 1.8s cubic-bezier(.22,.8,.25,1); }
+
+  section { padding: 3rem 0; border-top: 1px solid var(--rule); }
+  h2 { font-size: 2rem; line-height: 1.15; font-weight: 600; margin: 0 0 1rem; letter-spacing: -0.01em; }
+  h3 { font-size: 1.25rem; margin: 2rem 0 0.5rem; font-weight: 600; }
+  p { margin: 0 0 1rem; }
+
+  /* steps: a real sequence, so numbered */
+  ol.steps { list-style: none; counter-reset: step; margin: 1.5rem 0 0; padding: 0; max-width: 46rem; }
+  ol.steps li {
+    counter-increment: step;
+    display: grid; grid-template-columns: 3rem 1fr; gap: 0 0.75rem;
+    padding: 0.85rem 0; border-bottom: 1px solid var(--rule);
+  }
+  ol.steps li::before {
+    content: counter(step);
+    font-size: 1.75rem; line-height: 1.1; font-weight: 600; color: var(--muted);
+    font-variant-numeric: lining-nums;
+  }
+  ol.steps .who { font-style: italic; color: var(--muted); }
+  ol.steps li.demon::before { color: var(--ferro); }
+
+  /* the identity chain */
+  .chain { margin: 1.5rem 0; padding: 0; list-style: none; max-width: 40rem; }
+  .chain li { font-size: 1.375rem; padding: 0.35rem 0; }
+  .chain li + li::before { content: "\21D4"; display: inline-block; width: 2rem; color: var(--muted); }
+  .chain li:first-child { padding-left: 2rem; }
+  .chain small { display: block; font-size: 1rem; color: var(--muted); padding-left: 2rem; }
+
+  table { border-collapse: collapse; width: 100%; max-width: 46rem; font-size: 1rem; margin: 1rem 0 0.5rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.55rem 1rem 0.55rem 0; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 600; }
+  td.num, th.num { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+  .ferro { color: var(--ferro); font-weight: 600; }
+  .antiferro { color: var(--antiferro); font-weight: 600; }
+
+  pre {
+    background: var(--ink); color: #E9EEF3; padding: 1.1rem 1.25rem; border-radius: 6px;
+    overflow-x: auto; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.9rem; line-height: 1.55;
+    max-width: 46rem;
+  }
+  code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.92em; }
+  ul.limits { padding-left: 1.2rem; max-width: var(--measure); }
+  ul.limits li { margin: 0.35rem 0; }
+  footer { padding: 2.5rem 0 4rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 1rem; }
+
+  @media (max-width: 640px) {
+    body { font-size: 1.0625rem; }
+    header.hero { padding-top: 2.75rem; }
+    .chain li { font-size: 1.15rem; }
+    ol.steps li { grid-template-columns: 2.25rem 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .dot { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <h1>Maxwell's Demon</h1>
+  <p class="lede">A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.</p>
+  <p class="status">Research prototype. Nobody outside its development has reviewed it yet: please attack it, and do not protect real data with it.</p>
+  <ul class="links">
+    <li><a href="https://github.com/goektug/maxwells-demon">Source code on GitHub</a></li>
+    <li><a href="docs/textbook.pdf">Read the textbook (PDF)</a></li>
+    <li><a href="#run">Run it in three commands</a></li>
+  </ul>
+</header>
+
+<figure class="box" aria-labelledby="box-caption">
+  <svg id="box" viewBox="0 0 1000 470" role="img" aria-label="The same ciphertext values as Maxwell's Demon reads them, clustered on four critical points, and as anyone else sees them, spread around the circle."></svg>
+  <figcaption id="box-caption">Each dot is one value from a real run of the lattice encryption (the n = 512 prototype in experiments/), placed on a circle by its position modulo q. With the secret key, Maxwell's Demon strips the lattice noise and every value settles onto one of four Ising critical points: ferromagnetic at 45° north (<span class="ferro">blue</span>), antiferromagnetic at 45° south (<span class="antiferro">red</span>). Without it, the same values are spread evenly around the circle.<button type="button" id="replay">Replay the sorting</button></figcaption>
+</figure>
+
+<main>
+<section aria-labelledby="how">
+  <h2 id="how">How it works, step by step</h2>
+  <p class="column">A message travels from the sender to Maxwell's Demon in ten steps. The physics decides where each symbol sits; a lattice problem keeps it secret; a pre-shared secret proves who is talking.</p>
+  <ol class="steps">
+    <li><div><strong>Meet once.</strong> <span class="who">Both sides.</span> Take home the same block of randomness, made from CPU timing noise. It is only ever used to prove who is talking.</div></li>
+    <li class="demon"><div><strong>Fix the public matrix A.</strong> <span class="who">Maxwell's Demon.</span> Generate it once from physical noise and tag it with the pre-shared secret, so nobody can later swap in a matrix with a hidden trapdoor.</div></li>
+    <li class="demon"><div><strong>Make a one-time key.</strong> <span class="who">Maxwell's Demon.</span> Draw a small secret S and noise E, publish B = A·S + E, tag B with the pre-shared secret. S stays in locked memory.</div></li>
+    <li><div><strong>Check the tags.</strong> <span class="who">Sender.</span> A wrong tag on the key or on A means something was swapped in transit: stop.</div></li>
+    <li><div><strong>Draw fresh key material K</strong> from timing noise and split it into 2-bit symbols. <span class="who">Sender.</span></div></li>
+    <li><div><strong>Put each symbol on a critical point:</strong> 45°, 135°, 225° or 315° on the circle, which is ±2β<sub>c</sub> on the Mercator globe. <span class="who">Sender.</span></div></li>
+    <li><div><strong>Seal and tag.</strong> <span class="who">Sender.</span> Hide the symbols in noisy lattice blocks, pad the message with K and add an inner tag, then tag the whole envelope with the pre-shared secret.</div></li>
+    <li class="demon"><div><strong>Check the outer tag first.</strong> <span class="who">Maxwell's Demon.</span> Anything that fails is never decrypted.</div></li>
+    <li class="demon"><div><strong>Sort the noise away.</strong> <span class="who">Maxwell's Demon.</span> With S, remove the lattice noise and read which quarter of the circle each value fell in: the equator and the poles are the boundaries. Recover K, remove the pad, check the inner tag.</div></li>
+    <li class="demon"><div><strong>Forget.</strong> <span class="who">Maxwell's Demon.</span> Deliver the message, then wipe S, K and the used pieces of the pre-shared secret from memory and disk. That key never answers again.</div></li>
+  </ol>
+</section>
+
+<section aria-labelledby="physics">
+  <h2 id="physics">The physics underneath</h2>
+  <p class="column">The scheme grew out of Equation Automata, a cellular automaton whose update rule compares a cell's live-neighbour fraction with p(1−p). Its threshold turns out to be Onsager's critical condition for the 2D Ising model, written in other coordinates:</p>
+  <ul class="chain">
+    <li>p(1−p) = 1/8 <small>the automaton's threshold for one live neighbour out of eight</small></li>
+    <li>sinh 2K = 1 <small>Onsager's critical point, with p = 1/(1+e<sup>−4K</sup>)</small></li>
+    <li>tan²x + 2 tan x − 1 = 0 <small>Kramers–Wannier self-duality, with tan x = e<sup>−2K</sup></small></li>
+    <li>gd(2K) = 45° <small>the Gudermannian turns the coupling into a latitude</small></li>
+    <li>tan(π/8) = tanh β<sub>c</sub> = √2 − 1 <small>β<sub>c</sub> = ½ ln(1+√2) ≈ 0.4407</small></li>
+  </ul>
+  <p class="column">Read the coupling as a latitude and the Ising phase diagram becomes a globe, drawn with Mercator's projection. The four critical points are where the scheme puts its symbols, because they sit exactly halfway between the decoding boundaries.</p>
+  <table>
+    <thead><tr><th>Latitude</th><th class="num">Mercator height</th><th>Coupling</th><th>Phase</th></tr></thead>
+    <tbody>
+      <tr><td>±90° (poles)</td><td class="num">±∞</td><td>±∞</td><td>zero temperature, ordered</td></tr>
+      <tr><td class="ferro">+45°</td><td class="num">+2β<sub>c</sub></td><td>+β<sub>c</sub></td><td>ferromagnetic critical point</td></tr>
+      <tr><td>0° (equator)</td><td class="num">0</td><td>0</td><td>infinite temperature, disordered</td></tr>
+      <tr><td class="antiferro">−45°</td><td class="num">−2β<sub>c</sub></td><td>−β<sub>c</sub></td><td>antiferromagnetic critical point</td></tr>
+    </tbody>
+  </table>
+  <p class="column">The geometry does not hide anything by itself: every map above can be inverted by anyone. Secrecy comes from learning with errors, a lattice problem with no known efficient attack, classical or quantum.</p>
+</section>
+
+<section aria-labelledby="attacks">
+  <h2 id="attacks">What it stops</h2>
+  <p class="column">Every attack below was run against the code in this repository; all 21 checks pass.</p>
+  <table>
+    <thead><tr><th>Attack</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>1,024 crafted ciphertexts to recover the private key</td><td>0 decryptions; the key is erased after 8 rejected envelopes</td></tr>
+      <tr><td>Tampering with any part of an envelope</td><td>rejected; the genuine envelope is still delivered</td></tr>
+      <tr><td>Replaying a delivered envelope</td><td>rejected: the key is gone</td></tr>
+      <tr><td>Swapping the public key in transit</td><td>the sender detects it and stops</td></tr>
+      <tr><td>Swapping the public matrix A for one with a hidden trapdoor</td><td>refused on load</td></tr>
+      <tr><td>Impersonating the sender</td><td>rejected</td></tr>
+      <tr><td>Reusing a conversation number after a restart</td><td>refused by the on-disk journal</td></tr>
+      <tr><td>2,000 random or truncated inputs</td><td>rejected, no crash</td></tr>
+      <tr><td>Searching the whole process memory for secrets after a conversation</td><td>0 copies of the secret key, the authenticator keys or the plaintext</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="numbers">
+  <h2 id="numbers">The numbers</h2>
+  <table>
+    <tbody>
+      <tr><th>Lattice</th><td>n = 768, q = 3329, noise in −2…2</td></tr>
+      <tr><th>Estimated attack cost</th><td>2<sup>182</sup> classical, 2<sup>165</sup> quantum (primal attack, core-SVP method)</td></tr>
+      <tr><th>Forging a tag</th><td>at most 2<sup>−138</sup> per attempt, against any computer</td></tr>
+      <tr><th>Decryption failure</th><td>at most 2<sup>−62.5</sup> per envelope, and always detected</td></tr>
+      <tr><th>Randomness</th><td>0.834 bits of min-entropy per raw bit (NIST SP 800-90B); 188 of 188 NIST SP 800-22 sub-tests passed</td></tr>
+      <tr><th>Sizes</th><td>public key 196,645 bytes; envelope 7 to 57 kB; public matrix 1.2 MB</td></tr>
+      <tr><th>Speed</th><td>one-time key 7 s (physical randomness is slow); sealing 1 to 3 s; opening under 0.25 s</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="run">
+  <h2 id="run">Run it</h2>
+  <p class="column">Linux, Python 3.10 or newer and numpy. Locking memory needs root or a raised <code>ulimit -l</code>.</p>
+<pre><code>pip install numpy
+python3 example.py              # one conversation; the first run builds the public matrix
+python3 tests/test_attacks.py   # the 21 checks, about 2.5 minutes
+python3 tests/memscan.py        # look for leftover secrets in memory</code></pre>
+  <h3>Between two people</h3>
+  <p class="column">Meet once, then exchange two files per message over any channel. The receiver is Maxwell's Demon.</p>
+<pre><code># at the meeting, on the receiver's machine
+python3 mdemon.py setup --receiver ~/maxwell --sender /media/usb/sender
+
+# receiver: make a one-time key, then wait for the envelope
+python3 mdemon.py receive --profile ~/maxwell --key-out key.bin --envelope-in envelope.bin --out message.txt
+
+# sender: seal the message with that key
+python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt --envelope-out envelope.bin</code></pre>
+  <p class="column">Only <code>key.bin</code> and <code>envelope.bin</code> travel. The pre-shared secret moves once, in person, and the journal never leaves its machine. The README has the full rules.</p>
+  <h3>What is in the repository</h3>
+  <table>
+    <tbody>
+      <tr><td><code>mdemon.py</code></td><td>command-line tool: setup, receive, send, status</td></tr>
+      <tr><td><code>maxwells_demon.py</code></td><td>the scheme</td></tr>
+      <tr><td><code>securemem.py</code></td><td>locked memory that is wiped after use</td></tr>
+      <tr><td><code>jitter.py</code></td><td>physical randomness and its health tests</td></tr>
+      <tr><td><code>tests/</code></td><td>attack suite and memory scan</td></tr>
+      <tr><td><code>tools/</code>, <code>experiments/</code>, <code>physics/</code></td><td>security estimates, encoding experiments, and the automaton behind the physics</td></tr>
+      <tr><td><code>docs/textbook.pdf</code></td><td>the full textbook</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="limits">
+  <h2 id="limits">What it is not, yet</h2>
+  <ul class="limits">
+    <li>Reviewed. The parts are textbook mathematics, but their combination has no formal proof and no outside review.</li>
+    <li>Fully costed. Only the primal lattice attack was estimated, not the dual attack.</li>
+    <li>Free of meetings. Trust rests on a secret shared in person, used up at 96 bytes per conversation.</li>
+    <li>Immune to nuisance. An attacker can make a key expire by sending 8 junk envelopes.</li>
+    <li>Portable as is. The randomness must be re-assessed on every machine.</li>
+    <li>Hardened at the machine level. Python cannot promise constant time or wipe every short-lived value.</li>
+    <li>Small. Keys are about 150 times larger than those of the ML-KEM standard.</li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <p>Göktuğ İslamoğlu, 2026. Built on Equation Automata.</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  const POINTS = {"demon":[226.7,46.5,41.2,41.3,318.7,314.9,132.9,131.8,46.6,128.9,228.2,137.1,222.4,131.1,312.4,317.3,223.3,322.9,313.5,131.7,222.8,142.6,133.8,40.1,230.7,44.9,137.7,312.4,226.1,51.9,317.8,310.0,43.0,223.0,312.5,128.3,145.4,131.6,142.9,48.2,47.9,129.9,223.9,137.9,321.3,314.9,228.6,42.1,221.3,136.9,224.7,135.1,142.1,315.6,223.3,50.4,39.4,139.0,231.9,136.6,144.0,43.7,308.3,312.6,310.6,131.0,313.3,138.1,311.4,311.6,222.4,228.4,135.8,228.2,48.9,39.3,38.3,43.8,134.5,46.8,133.7,41.0,139.8,227.1,131.7,134.1,319.7,42.6,46.6,225.6,227.9,230.7,228.5,134.4,224.6,226.1,318.8,228.5,134.9,225.0,38.8,47.8,133.9,137.3,222.3,45.6,48.1,136.0,47.6,139.7,310.5,317.2,42.5,134.4,131.6,219.8,318.7,319.2,133.4,134.6,223.9,315.0,224.9,133.6,45.1,133.4,46.0,227.2,312.2,47.4,313.7,220.4,223.9,50.9,320.7,50.0,138.2,125.4,314.6,321.0,46.5,222.3,130.9,135.1,47.9,223.3,135.1,41.3,47.0,43.6,313.8,48.4,310.8,221.3,137.0,306.4,315.7,133.3,49.1,222.7,314.9,313.4,314.3,49.6,314.8,43.9,310.7,222.9,320.0,134.0,48.4,134.7,226.6,131.7,44.1,39.6,228.5,315.3,41.0,310.8,310.3,315.9,220.4,130.0,324.9,316.6,227.2,48.0,43.0,314.7,40.9,312.7,46.4,222.8,222.9,140.5,312.5,37.8,218.1,137.2,221.3,222.6,317.5,139.3,222.2,223.6,228.4,39.3,131.1,225.5,316.4,219.4,137.1,47.5,135.9,228.6,228.7,43.5,221.8,318.3,130.1,43.1,222.0,225.3,231.4,138.9,315.6,224.9,310.9,133.9,132.6,224.4,134.9,48.0,137.6,42.2,224.6,226.7,136.5,135.2,222.9,140.6,130.2,313.4,320.0,136.4,221.7,128.4,221.5,135.8,220.6,224.8,311.7,41.0,227.1,233.2,313.4,227.6,43.7,46.0,226.0,133.6,48.3,319.9,310.3,224.7,314.9,215.8,317.2,137.7,312.4,313.2,315.3,137.6,220.8,322.7,42.8,138.4,222.4,315.0,137.1,43.6,40.2,314.1,40.4,39.5,217.5,222.2,227.7,41.5,41.1,46.3,42.3,137.8,42.3,133.1,315.3,133.1,47.1,136.5,311.7,134.7,138.6,132.5,132.7,227.1,40.2,315.4,312.9,135.8,47.5,312.6,45.6,132.7,133.1,46.5,46.0,314.4,311.0,53.4],"outside":[7.1,38.4,138.5,75.3,130.2,36.4,25.0,163.4,82.2,97.8,235.9,317.2,82.5,117.7,332.7,225.6,38.3,243.4,249.6,147.1,88.8,317.4,193.1,97.2,210.9,345.0,84.5,150.5,291.2,175.3,153.1,209.4,187.5,317.9,206.8,331.2,229.6,8.2,359.6,307.0,349.9,179.8,180.7,271.3,314.7,15.6,147.7,52.6,270.7,258.3,26.5,358.3,44.9,194.1,129.6,134.7,140.4,145.3,268.1,130.7,167.3,183.9,305.6,28.2,113.1,244.2,28.2,215.3,98.6,5.1,8.8,345.9,202.2,276.7,349.4,139.6,9.0,141.9,55.0,196.8,205.8,342.9,276.7,20.3,293.4,335.3,343.0,301.6,96.6,154.1,355.0,281.7,276.3,127.6,152.0,285.9,27.6,157.8,54.3,316.0,310.9,250.2,57.1,56.4,340.2,1.2,357.8,106.1,28.8,319.3,62.7,74.3,160.9,346.4,152.5,92.8,296.7,12.8,139.7,3.2,235.7,313.2,105.5,195.1,303.2,281.2,210.2,96.4,73.1,135.4,14.9,260.8,221.8,323.8,319.7,19.0,339.2,350.3,233.9,265.6,130.6,45.2,100.6,119.2,159.3,67.9,137.2,291.8,234.9,86.6,210.2,86.7,309.2,86.4,0.6,254.3,48.8,341.7,55.2,131.4,248.4,359.7,332.9,339.8,20.8,76.2,185.8,152.7,138.1,61.4,148.7,65.0,323.2,41.2,204.4,21.5,37.7,279.0,282.8,324.6,293.8,240.5,40.0,267.3,356.2,193.5,147.0,214.3,123.5,41.1,249.2,257.4,172.8,164.4,228.6,305.4,253.6,201.8,218.2,353.4,248.7,228.1,319.6,13.8,297.3,105.5,92.4,125.3,87.8,81.0,114.1,338.7,281.3,78.5,353.7,60.6,113.9,301.4,281.6,70.3,176.4,273.9,5.3,26.6,315.1,248.5,224.1,133.8,350.2,179.0,261.5,290.4,80.6,235.3,337.9,265.2,236.6,154.9,48.8,206.5,97.1,42.5,196.7,318.5,305.1,203.8,66.0,168.6,189.9,25.3,14.3,235.1,270.4,166.6,238.9,316.6,276.7,110.6,204.4,353.6,153.9,108.0,294.8,104.8,260.6,31.0,351.7,137.2,269.3,42.4,147.1,343.6,145.4,71.0,141.6,69.4,238.6,179.3,76.2,88.4,137.4,300.4,261.6,93.4,63.6,257.7,89.3,303.7,91.5,293.9,330.0,217.0,217.0,305.0,270.6,72.9,130.5,70.1,8.0,247.1,334.8,327.9,233.4,213.3,284.4,186.0,142.2,6.8,300.3,20.2,236.9,206.1,319.2,253.3,126.4,277.7,334.5,17.7,210.2,46.9]};
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("box");
+  const C = { ink: "#17202C", muted: "#586474", rule: "#C6D0DA", tint: "#E4EAF0", ferro: "#2B59C3", anti: "#B3245F", scatter: "#8A96A5", dash: "#9AA6B4" };
+  const rad = d => d * Math.PI / 180;
+  const pos = (c, r, deg) => [c.cx + r * Math.cos(rad(deg)), c.cy - r * Math.sin(rad(deg))];
+  const el = (name, attrs, text) => {
+    const e = document.createElementNS(svgNS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text) e.textContent = text;
+    svg.appendChild(e); return e;
+  };
+  // two layouts: chambers side by side (wide screens) or stacked (phones)
+  const LAYOUTS = {
+    wide: { view: "0 0 1000 470", outer: [20, 20, 960, 430], priv: [22, 22, 476, 426],
+            walls: [[500, 20, 500, 190], [500, 280, 500, 450]], door: [500, 241],
+            t1: [48, 58], t2: [528, 58], L: { cx: 260, cy: 270 }, R: { cx: 740, cy: 270 } },
+    tall: { view: "0 0 500 900", outer: [20, 20, 460, 860], priv: [22, 22, 456, 426],
+            walls: [[20, 450, 205, 450], [295, 450, 480, 450]], door: [250, 455],
+            t1: [48, 58], t2: [48, 498], L: { cx: 250, cy: 265 }, R: { cx: 250, cy: 690 } }
+  };
+  let dots = [], timer = null;
+
+  function build() {
+    const Lay = window.innerWidth < 700 ? LAYOUTS.tall : LAYOUTS.wide;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.setAttribute("viewBox", Lay.view);
+    const [ox, oy, ow, oh] = Lay.outer, [px, py, pw, ph] = Lay.priv;
+    el("rect", { x: px, y: py, width: pw, height: ph, rx: 12, fill: C.tint });
+    el("rect", { x: ox, y: oy, width: ow, height: oh, rx: 14, fill: "none", stroke: C.ink, "stroke-width": 2 });
+    Lay.walls.forEach(([x1, y1, x2, y2]) => el("line", { x1, y1, x2, y2, stroke: C.ink, "stroke-width": 2 }));
+    el("text", { x: Lay.door[0], y: Lay.door[1], "text-anchor": "middle", "font-size": 15, fill: C.muted, "font-style": "italic" }, "door");
+    el("text", { x: Lay.t1[0], y: Lay.t1[1], "font-size": 19, "font-weight": 600, fill: C.ink }, "What Maxwell's Demon reads");
+    el("text", { x: Lay.t1[0], y: Lay.t1[1] + 22, "font-size": 15, fill: C.muted }, "with its secret key S");
+    el("text", { x: Lay.t2[0], y: Lay.t2[1], "font-size": 19, "font-weight": 600, fill: C.ink }, "What everyone else sees");
+    el("text", { x: Lay.t2[0], y: Lay.t2[1] + 22, "font-size": 15, fill: C.muted }, "the same ciphertext, without S");
+    const r = 135;
+    [Lay.L, Lay.R].forEach((c, k) => {
+      el("circle", { cx: c.cx, cy: c.cy, r, fill: "none", stroke: C.rule, "stroke-width": 1.5 });
+      el("line", { x1: c.cx - r - 22, y1: c.cy, x2: c.cx + r + 22, y2: c.cy, stroke: C.dash, "stroke-dasharray": "4 5" });
+      el("line", { x1: c.cx, y1: c.cy - r - 14, x2: c.cx, y2: c.cy + r + 14, stroke: C.rule });
+      if (k === 0) {
+        el("text", { x: c.cx, y: c.cy - r - 20, "text-anchor": "middle", "font-size": 14, fill: C.muted }, "pole: zero temperature");
+        el("text", { x: c.cx + r + 26, y: c.cy + 5, "font-size": 14, fill: C.muted }, "equator");
+        [45, 135, 225, 315].forEach(d => {
+          const [x, y] = pos(c, r, d);
+          el("circle", { cx: x, cy: y, r: 13, fill: "none", stroke: d < 180 ? C.ferro : C.anti, "stroke-width": 1.25, "stroke-dasharray": "2 3" });
+        });
+      }
+    });
+    dots = [];
+    POINTS.outside.forEach((v, i) => {
+      const w = POINTS.demon[i], north = Math.sin(rad(w)) > 0;
+      const rr = r + ((i * 37) % 11 - 5) * 1.3;            // small radial spread so dots stay visible
+      const [gx, gy] = pos(Lay.R, rr, v);
+      el("circle", { cx: 0, cy: 0, r: 3.2, fill: C.scatter, "fill-opacity": 0.75, transform: `translate(${gx} ${gy})` });
+      const from = pos(Lay.L, rr, v), to = pos(Lay.L, rr, w);
+      const d = el("circle", { cx: 0, cy: 0, r: 3.2, class: "dot", fill: north ? C.ferro : C.anti, "fill-opacity": 0.8 });
+      dots.push({ d, from, to });
+    });
+    place("to");
+  }
+
+  function place(which) {
+    dots.forEach(p => { p.d.style.transition = "none"; p.d.style.transform = `translate(${p[which][0]}px, ${p[which][1]}px)`; });
+  }
+  function sort() {
+    place("from");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      dots.forEach((p, i) => {
+        p.d.style.transition = "";
+        p.d.style.transitionDelay = `${(i % 40) * 12}ms`;
+        p.d.style.transform = `translate(${p.to[0]}px, ${p.to[1]}px)`;
+      });
+    }));
+  }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  build();
+  if (!reduce) { place("from"); timer = setTimeout(sort, 500); }
+  document.getElementById("replay").addEventListener("click", () => reduce ? place("to") : sort());
+  let wasTall = window.innerWidth < 700;
+  window.addEventListener("resize", () => {
+    const tall = window.innerWidth < 700;
+    if (tall !== wasTall) { wasTall = tall; clearTimeout(timer); build(); }
+  });
+})();
+</script>
+</body>
+</html>

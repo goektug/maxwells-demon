@@ -1,0 +1,407 @@
+"""Maxwell's Demon box, version 3: robust protocol, secrets kept in locked memory and wiped after use.
+
+Changes from version 2:
+  * Wire format with strict parsing: magic, version, sizes and value ranges are checked before anything else.
+  * Maxwell's Demon checks the sender's authenticator BEFORE decrypting. Junk envelopes no longer burn the key; a key
+    is erased after the first genuine envelope, after MAX_FAIL rejected ones, or after KEY_TTL seconds.
+  * Inner check: the sender authenticates message + pad with a key carried inside the lattice encryption, so a
+    rare decryption failure is detected instead of returning a corrupted message.
+  * Pre-shared secret kept in locked memory; conversation numbers journalled to disk (fsync) BEFORE use, so a
+    crash or restart can never reuse a chunk; used chunks are zeroed in memory and in the file.
+  * Authenticator: three independent Wegman-Carter lanes over GF(2^61 - 1), computed entirely inside locked
+    buffers (no Python integers hold key material). Forgery probability per attempt <= ((L + 1) / (2^61 - 1))^3.
+  * Every secret (S, E, r, e1, e2, pad, symbols, authenticator keys and states, plaintext) lives in a SecureBuffer
+    and is wiped with memset when no longer needed; wiping is verified.
+Post-quantum: lattice encryption (n = 768) + information-theoretic authentication and pad.
+Research prototype; see the textbook for the security argument and its limits.
+"""
+import os, struct, time
+import numpy as np
+from securemem import SecureBuffer, secure_array, harden_process
+from jitter import fill_bits
+
+harden_process()
+
+Q, N, ELL, ETA = 3329, 768, 128, 2
+MAGIC_K, MAGIC_E, VERSION = b"DBK3", b"DBE3", 3
+MAX_BLOCKS, MAX_FAIL, KEY_TTL = 32, 8, 3600.0
+LANE_KEY = 48                                            # bytes of key per authenticator (3 lanes x (k, s))
+TAG = 24                                                 # bytes per authenticator tag
+P61 = np.uint64((1 << 61) - 1)
+U = np.uint64
+
+class Rejected(Exception):
+    pass
+
+# ---------------------------------------------------------------- secure randomness
+def random_bits_into(out_i64):
+    fill_bits(out_i64)
+
+def random_bytes_into(out_u8):
+    n = out_u8.size
+    bits, b1 = secure_array(np.int64, (n, 8)); acc, b2 = secure_array(np.int64, (n,))
+    try:
+        random_bits_into(bits)
+        for i in range(8):
+            np.left_shift(bits[:, i], 7 - i, out=bits[:, i]); np.add(acc, bits[:, i], out=acc)
+        np.copyto(out_u8, acc, casting="unsafe")
+    finally:
+        b1.wipe(); b2.wipe()
+
+def small_into(out_i64):
+    """Centred binomial noise in -2..2, written straight into a secure array."""
+    k = out_i64.size
+    bits, b1 = secure_array(np.int64, (k, 4))
+    try:
+        random_bits_into(bits)
+        flat = out_i64.reshape(-1)
+        np.copyto(flat, bits[:, 0]); np.add(flat, bits[:, 1], out=flat)
+        np.subtract(flat, bits[:, 2], out=flat); np.subtract(flat, bits[:, 3], out=flat)
+    finally:
+        b1.wipe()
+
+# ---------------------------------------------------------------- Wegman-Carter, 3 lanes over GF(2^61 - 1)
+class Authenticator:
+    """Polynomial evaluation MAC. Key = 48 bytes = 3 lanes of (k, s); all state inside one SecureBuffer."""
+    def __init__(self, key_u8):
+        self.buf = SecureBuffer(8 * 3 * 12 + LANE_KEY)
+        v = self.buf.view(np.uint64, (12, 3))
+        self.k, self.s, self.h, self.t = v[0], v[1], v[2], v[3:]
+        kb = self.buf.view(np.uint8, (LANE_KEY,), offset=8 * 36)          # aligned copy of the key bytes
+        np.copyto(kb, key_u8)
+        kv = kb.view("<u8")
+        np.bitwise_and(kv[0:3], P61, out=self.k); np.bitwise_and(kv[3:6], P61, out=self.s)
+
+    def _reduce(self, x):
+        t0 = self.t[0]
+        for _ in range(2):
+            np.right_shift(x, U(61), out=t0); np.bitwise_and(x, P61, out=x); np.add(x, t0, out=x)
+        np.add(x, U(1), out=t0); np.right_shift(t0, U(61), out=t0)       # 1 iff x >= p
+        np.multiply(t0, P61, out=t0); np.subtract(x, t0, out=x)
+
+    def _mul_k(self, x):                                   # x <- x * k mod p, in place
+        t = self.t; M32 = U(0xFFFFFFFF)
+        np.bitwise_and(x, M32, out=t[0]); np.right_shift(x, U(32), out=t[1])
+        np.bitwise_and(self.k, M32, out=t[2]); np.right_shift(self.k, U(32), out=t[3])
+        np.multiply(t[0], t[2], out=t[4]); np.multiply(t[0], t[3], out=t[5])
+        np.multiply(t[1], t[2], out=t[6]); np.multiply(t[1], t[3], out=t[7])
+        np.add(t[5], t[6], out=t[5])                                       # middle term
+        np.left_shift(t[7], U(3), out=x)                                   # hh * 2^64 = hh * 8
+        np.right_shift(t[5], U(29), out=t[6]); np.add(x, t[6], out=x)
+        np.bitwise_and(t[5], U((1 << 29) - 1), out=t[5]); np.left_shift(t[5], U(32), out=t[5]); np.add(x, t[5], out=x)
+        np.bitwise_and(t[4], P61, out=t[6]); np.add(x, t[6], out=x)
+        np.right_shift(t[4], U(61), out=t[4]); np.add(x, t[4], out=x)
+        self._reduce(x)
+
+    def tag_into(self, data_u8, out_u8):
+        """Authenticate data (uint8 array, may be secret) and write the 24-byte tag into out_u8."""
+        n = data_u8.size; nb = -(-n // 7)
+        raw, b1 = secure_array(np.uint64, (max(nb, 1) * 7,))
+        blocks, b2 = secure_array(np.uint64, (nb + 1,))
+        try:
+            np.copyto(raw[:n], data_u8, casting="unsafe")                   # contiguous widening copy
+            v = raw.reshape(-1, 7)
+            for i in range(7):
+                np.left_shift(v[:, i], U(8 * i), out=v[:, i]); np.add(blocks[:nb], v[:nb, i], out=blocks[:nb])
+            np.add(blocks[:nb], U(1 << 56), out=blocks[:nb])                # block marker
+            blocks[nb:] = U(n)                                              # length block (public)
+            self.h[:] = 0
+            for i in range(nb + 1):
+                np.add(self.h, blocks[i:i + 1], out=self.h); self._reduce(self.h); self._mul_k(self.h)
+            np.add(self.h, self.s, out=self.h); self._reduce(self.h)
+            np.copyto(out_u8, self.h.view(np.uint8))
+        finally:
+            b1.wipe(); b2.wipe()
+
+    def wipe(self):
+        return self.buf.wipe()
+
+def tags_equal(a_u8, b_u8):
+    """Constant-time comparison of two 24-byte tags."""
+    x, bx = secure_array(np.uint8, (TAG,))
+    try:
+        np.bitwise_xor(a_u8, b_u8, out=x)
+        return int(np.bitwise_or.reduce(x)) == 0
+    finally:
+        bx.wipe()
+
+def authenticate(key_u8, data_u8, out_u8):
+    a = Authenticator(key_u8)
+    try:
+        a.tag_into(data_u8, out_u8)
+    finally:
+        a.wipe()
+
+# ---------------------------------------------------------------- the public matrix
+def public_matrix(path="public_A.npy"):
+    """The public matrix A (N x N, uniform mod q). Generated once from physical noise, then loaded from disk.
+    A is public, so it needs no secure memory."""
+    if os.path.exists(path):
+        A = np.load(path)
+        if A.shape == (N, N) and A.max() < Q:
+            return A.astype(np.int64)
+    from jitter import bits
+    need, out = N * N, []
+    while need > 0:
+        raw = bits(12 * (need + need // 4 + 64)).reshape(-1, 12).astype(np.int64) @ (1 << np.arange(12))
+        x = raw[raw < Q][:need]; out.append(x); need -= x.size
+    A = np.concatenate(out).reshape(N, N)
+    np.save(path, A.astype("<u2"))                          # 1.2 MB on disk
+    return A
+
+def tag_public_matrix(A, psk, tag_path):
+    """At setup: tag A with the pre-shared setup key, so A can travel over any channel afterwards."""
+    tag = np.zeros(TAG, dtype=np.uint8)
+    authenticate(psk.setup_key(), np.frombuffer(b"DBA3" + A.astype("<u2").tobytes(), dtype=np.uint8), tag)
+    with open(tag_path, "wb") as f:
+        f.write(tag.tobytes())
+
+def load_public_matrix(path, tag_path, psk):
+    """Load A and check its tag. A swapped A (for instance one with a hidden trapdoor) is refused."""
+    A = np.load(path)
+    if A.shape != (N, N) or A.dtype.kind not in "iu" or A.min() < 0 or A.max() >= Q:
+        raise Rejected("public matrix malformed")
+    with open(tag_path, "rb") as f:
+        tag = np.frombuffer(f.read(), dtype=np.uint8)
+    if tag.size != TAG:
+        raise Rejected("public matrix tag malformed")
+    calc, bc = secure_array(np.uint8, (TAG,))
+    try:
+        authenticate(psk.setup_key(), np.frombuffer(b"DBA3" + A.astype("<u2").tobytes(), dtype=np.uint8), calc)
+        if not tags_equal(calc, tag):
+            raise Rejected("public matrix failed authentication: it was changed or swapped")
+    finally:
+        bc.wipe()
+    return A.astype(np.int64)
+
+# ---------------------------------------------------------------- pre-shared secret with a crash-safe journal
+class PreShared:
+    """The secret exchanged once in person. The first 48 bytes authenticate the public matrix A; after that,
+    each conversation j owns two 48-byte chunks (2j and 2j + 1)."""
+    def __init__(self, path, journal):
+        self.path, self.journal = path, journal
+        size = os.path.getsize(path)
+        self.buf = SecureBuffer(size); self.mem = self.buf.view(np.uint8, (size,))
+        with open(path, "rb", buffering=0) as f:
+            f.readinto(memoryview(self.buf.mm)[:size])
+        self.used = set()
+        if os.path.exists(journal):
+            with open(journal) as f:
+                self.used = {int(line) for line in f if line.strip()}
+        self.capacity = (size - LANE_KEY) // (2 * LANE_KEY)
+
+    def reserve(self, j):
+        if not (0 <= j < self.capacity):
+            raise Rejected("conversation number out of range")
+        if j in self.used:
+            raise Rejected("conversation number already used")
+        with open(self.journal, "a") as f:                  # write-ahead: on disk before first use
+            f.write(f"{j}\n"); f.flush(); os.fsync(f.fileno())
+        self.used.add(j)
+
+    def setup_key(self):
+        return self.mem[:LANE_KEY]
+
+    def chunk(self, j, which):
+        o = LANE_KEY + (2 * j + which) * LANE_KEY
+        return self.mem[o:o + LANE_KEY]
+
+    def retire(self, j):
+        o = LANE_KEY + 2 * j * LANE_KEY
+        self.mem[o:o + 2 * LANE_KEY] = 0
+        with open(self.path, "r+b", buffering=0) as f:
+            f.seek(o); f.write(bytes(2 * LANE_KEY)); os.fsync(f.fileno())
+
+    def close(self):
+        return self.buf.wipe()
+
+def make_preshared(path, conversations):
+    """Create the in-person secret straight from physical noise into locked memory, then to disk (mode 0600)."""
+    size = LANE_KEY + 2 * LANE_KEY * conversations
+    with SecureBuffer(size) as sb:
+        random_bytes_into(sb.view(np.uint8, (size,)))
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.write(fd, memoryview(sb.mm)[:size]); os.fsync(fd); os.close(fd)
+
+# ---------------------------------------------------------------- wire formats
+def _key_header(j):
+    return MAGIC_K + struct.pack("<BQ", VERSION, j)
+
+def _env_header(j, nb, paylen):
+    return MAGIC_E + struct.pack("<BQHI", VERSION, j, nb, paylen)
+
+def parse_key(wire):
+    hl = len(_key_header(0)); want = hl + 2 * ELL * N + TAG
+    if not isinstance(wire, (bytes, bytearray)) or len(wire) != want or wire[:4] != MAGIC_K or wire[4] != VERSION:
+        raise Rejected("malformed public key")
+    j = struct.unpack("<Q", wire[5:13])[0]
+    Bt = np.frombuffer(wire, dtype="<u2", count=ELL * N, offset=hl).reshape(ELL, N).astype(np.int64)
+    if Bt.max() >= Q:
+        raise Rejected("malformed public key")
+    return j, Bt, np.frombuffer(wire, dtype=np.uint8, count=TAG, offset=want - TAG), np.frombuffer(wire, dtype=np.uint8, count=want - TAG)
+
+def parse_envelope(wire):
+    hl = len(_env_header(0, 0, 0))
+    if not isinstance(wire, (bytes, bytearray)) or len(wire) < hl + TAG or wire[:4] != MAGIC_E or wire[4] != VERSION:
+        raise Rejected("malformed envelope")
+    j, nb, paylen = struct.unpack("<QHI", wire[5:hl])
+    if not (1 <= nb <= MAX_BLOCKS) or paylen + TAG + LANE_KEY > 32 * nb or paylen + TAG + LANE_KEY <= 32 * (nb - 1):
+        raise Rejected("malformed envelope")
+    body = 2 * nb * (N + ELL)
+    if len(wire) != hl + body + paylen + TAG + TAG:
+        raise Rejected("malformed envelope")
+    arr = np.frombuffer(wire, dtype="<u2", count=nb * (N + ELL), offset=hl).reshape(nb, N + ELL).astype(np.int64)
+    if arr.max() >= Q:
+        raise Rejected("malformed envelope")
+    payload = np.frombuffer(wire, dtype=np.uint8, count=paylen + TAG, offset=hl + body)
+    return j, arr[:, :N], arr[:, N:], payload, np.frombuffer(wire, dtype=np.uint8, count=TAG, offset=len(wire) - TAG), np.frombuffer(wire, dtype=np.uint8, count=len(wire) - TAG)
+
+# ---------------------------------------------------------------- symbols on the Ising critical points
+def bytes_to_centers(k_u8, out_i64):
+    """32 secret bytes -> 128 symbols -> their positions on Z_q (45, 135, 225, 315 degrees), all in place."""
+    wide, bw = secure_array(np.int64, (4, 32))
+    try:
+        for c in range(4):
+            np.copyto(wide[c], k_u8, casting="unsafe")                     # contiguous widening copy
+            np.right_shift(wide[c], 6 - 2 * c, out=wide[c]); np.bitwise_and(wide[c], 3, out=wide[c])
+            np.copyto(out_i64.reshape(32, 4)[:, c], wide[c])
+        np.multiply(out_i64, 2 * Q, out=out_i64); np.add(out_i64, Q + 4, out=out_i64)
+        np.floor_divide(out_i64, 8, out=out_i64)
+    finally:
+        bw.wipe()
+
+def quarters_to_bytes(w_i64, out_u8):
+    """Decoded values -> which quarter of the circle (the critical point read) -> 32 bytes, in place."""
+    np.multiply(w_i64, 4, out=w_i64); np.floor_divide(w_i64, Q, out=w_i64)
+    s = w_i64.reshape(32, 4)
+    acc, ba = secure_array(np.int64, (32,))
+    try:
+        for c in range(4):
+            np.left_shift(s[:, c], 6 - 2 * c, out=s[:, c]); np.add(acc, s[:, c], out=acc)
+        np.copyto(out_u8, acc, casting="unsafe")
+    finally:
+        ba.wipe()
+
+# ---------------------------------------------------------------- the two parties
+class MaxwellsDemon:
+    def __init__(self, A, psk: PreShared):
+        self.A, self.psk, self.keys = A, psk, {}
+        self.erasures = []                                  # verification results of every wipe
+
+    def _erase(self, j):
+        rec = self.keys.pop(j, None)
+        if rec:
+            self.erasures.append(rec["buf"].wipe())
+            self.psk.retire(j)
+
+    def _sweep(self):
+        now = time.monotonic()
+        for j in [j for j, r in self.keys.items() if now - r["t"] > KEY_TTL]:
+            self._erase(j)
+
+    def new_key(self, j):
+        self.psk.reserve(j)
+        St, buf = secure_array(np.int64, (ELL, N))
+        Et, ebuf = secure_array(np.int64, (ELL, N))
+        try:
+            small_into(St); small_into(Et)
+            Bt = np.empty((ELL, N), dtype=np.int64)
+            np.matmul(St, self.A.T, out=Bt); np.add(Bt, Et, out=Bt); np.mod(Bt, Q, out=Bt)
+        finally:
+            self.erasures.append(ebuf.wipe())
+        self.keys[j] = {"St": St, "buf": buf, "fails": 0, "t": time.monotonic()}
+        body = _key_header(j) + Bt.astype("<u2").tobytes()
+        tag = np.zeros(TAG, dtype=np.uint8)
+        authenticate(self.psk.chunk(j, 0), np.frombuffer(body, dtype=np.uint8), tag)
+        return body + tag.tobytes()
+
+    def open(self, wire):
+        """Returns (True, SecureBuffer holding the message) or (False, None). The caller wipes the buffer."""
+        self._sweep()
+        try:
+            j, us, vs, payload, tag, signed = parse_envelope(wire)
+        except Rejected:
+            return False, None
+        rec = self.keys.get(j)
+        if rec is None:
+            return False, None
+        calc, bc = secure_array(np.uint8, (TAG,))
+        try:
+            authenticate(self.psk.chunk(j, 1), signed, calc)
+            ok = tags_equal(calc, tag)
+        finally:
+            bc.wipe()
+        if not ok:                                          # junk does not burn the key, but only MAX_FAIL tries
+            rec["fails"] += 1
+            if rec["fails"] >= MAX_FAIL:
+                self._erase(j)
+            return False, None
+        nb, paylen = us.shape[0], payload.size - TAG
+        K, bk = secure_array(np.uint8, (32 * nb,))
+        w, bw = secure_array(np.int64, (ELL,))
+        msg_buf = SecureBuffer(paylen + TAG)
+        pt = msg_buf.view(np.uint8, (paylen + TAG,))
+        try:
+            for b in range(nb):
+                np.matmul(rec["St"], us[b], out=w); np.subtract(vs[b], w, out=w); np.mod(w, Q, out=w)
+                quarters_to_bytes(w, K[32 * b:32 * b + 32])
+            np.bitwise_xor(payload, K[:paylen + TAG], out=pt)              # message and inner tag
+            # inner check: message and pad authenticated under a key that travelled inside the lattice
+            inner, bi = secure_array(np.uint8, (TAG,))
+            try:
+                authenticate(K[paylen + TAG:paylen + TAG + LANE_KEY], pt[:paylen], inner)
+                ok = tags_equal(inner, pt[paylen:])
+            finally:
+                bi.wipe()
+        finally:
+            self.erasures.append(bk.wipe()); self.erasures.append(bw.wipe())
+            self._erase(j)                                  # one genuine envelope per key
+        if not ok:
+            msg_buf.wipe()
+            return False, None
+        msg_buf.length = paylen
+        return True, msg_buf
+
+class Sender:
+    def __init__(self, A, psk: PreShared):
+        self.A, self.psk = A, psk
+
+    def seal(self, key_wire, message_u8):
+        j, Bt, tag, signed = parse_key(key_wire)
+        self.psk.reserve(j)                                 # never reuse a conversation number
+        calc, bc = secure_array(np.uint8, (TAG,))
+        try:
+            authenticate(self.psk.chunk(j, 0), signed, calc)
+            if not tags_equal(calc, tag):
+                raise Rejected("public key failed authentication: possible man in the middle")
+        finally:
+            bc.wipe()
+        paylen = message_u8.size
+        nb = -(-(paylen + TAG + LANE_KEY) // 32)
+        if nb > MAX_BLOCKS:
+            raise Rejected("message too long")
+        K, bk = secure_array(np.uint8, (32 * nb,))
+        ext, be = secure_array(np.uint8, (paylen + TAG,))
+        r, br = secure_array(np.int64, (N,)); e1, b1 = secure_array(np.int64, (N,))
+        e2, b2 = secure_array(np.int64, (ELL,)); cen, bcn = secure_array(np.int64, (ELL,))
+        try:
+            random_bytes_into(K)
+            np.copyto(ext[:paylen], message_u8)
+            authenticate(K[paylen + TAG:paylen + TAG + LANE_KEY], message_u8, ext[paylen:])
+            payload = np.empty(paylen + TAG, dtype=np.uint8)
+            np.bitwise_xor(ext, K[:paylen + TAG], out=payload)             # message and inner tag, padded
+            us = np.empty((nb, N), dtype=np.int64); vs = np.empty((nb, ELL), dtype=np.int64)
+            for b in range(nb):
+                small_into(r); small_into(e1); small_into(e2)
+                np.matmul(self.A.T, r, out=us[b]); np.add(us[b], e1, out=us[b]); np.mod(us[b], Q, out=us[b])
+                bytes_to_centers(K[32 * b:32 * b + 32], cen)
+                np.matmul(Bt, r, out=vs[b]); np.add(vs[b], e2, out=vs[b]); np.add(vs[b], cen, out=vs[b]); np.mod(vs[b], Q, out=vs[b])
+        finally:
+            for x in (bk, be, br, b1, b2, bcn):
+                x.wipe()
+        body = (_env_header(j, nb, paylen) + np.concatenate([us, vs], 1).astype("<u2").tobytes()
+                + payload.tobytes())
+        tag = np.zeros(TAG, dtype=np.uint8)
+        authenticate(self.psk.chunk(j, 1), np.frombuffer(body, dtype=np.uint8), tag)
+        self.psk.retire(j)
+        return body + tag.tobytes()

@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+# secrets and state created when running the code: never commit these
+psk_*.bin
+journal_*.txt
+# public, but large and regenerated on first run
+public_A.npy
+psk.bin
+journal.txt
+public_A.tag
+key.bin
+envelope.bin
+*.rejected
+message.txt
+note.txt
+# profile folders made by mdemon.py setup (keep them outside the repo anyway)
+maxwell/
+sender/
