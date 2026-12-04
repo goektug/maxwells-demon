@@ -262,14 +262,15 @@ python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt 
     <img src="docs/frustrated-ising.png" width="1200" height="1500" style="width:100%;height:auto;border:1px solid #C6D0DA" alt="The Frustrated Ising automaton: a 6 by 6 by 6 lattice from real data with conflicted cells marked, a single cell receiving a 1 and a 0 from two neighbours, the square, cube and tesseract with 8, 26 and 80 neighbours, and the key numbers: 23 to 28 percent conflicted cells, 71 s versus 4 s to invert 5 by 5 by 5, over 10 minutes versus 7 s at 6 by 6 by 6.">
   </figure>
   <h3>Watch it run</h3>
-  <p class="column">The original 2D rule from <code>equation.py</code>, running live at its real size, 100 &times; 100, with p = cos&sup2;(&pi;/8). Magenta cells received both a 1 and a 0 in the step just taken, so only the write order decided them. The browser code was checked step by step against the Python original.</p>
+  <p class="column">The original 2D rule from <code>equation.py</code>, running live at its real size, 100 &times; 100, with p = sigmoid(1/&radic;2) &asymp; 0.670 setting both the starting density and the threshold, as in the original code. Yellow cells are live and purple cells dead, as in the original <code>imshow</code> view. Switch on the highlight to see, in pink, the cells that received both a 1 and a 0 in the step just taken, so only the write order decided them. The browser code was checked step by step against the Python original.</p>
   <figure class="column" style="margin:1rem 0">
-    <canvas id="ea-canvas" width="500" height="500" style="width:100%;max-width:500px;height:auto;display:block;border:1px solid #C6D0DA;image-rendering:pixelated" role="img" aria-label="Equation Automata running on a 100 by 100 lattice; conflicted cells shown in magenta."></canvas>
+    <canvas id="ea-canvas" width="500" height="500" style="width:100%;max-width:500px;height:auto;display:block;border:1px solid #C6D0DA;image-rendering:pixelated" role="img" aria-label="Equation Automata running on a 100 by 100 lattice: live cells yellow, dead cells purple."></canvas>
     <figcaption style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;align-items:center;margin-top:0.6rem;font-size:0.95rem">
       <button type="button" id="ea-play">Pause</button>
       <button type="button" id="ea-new">New lattice</button>
-      <span><span style="display:inline-block;width:0.8em;height:0.8em;background:#586474;vertical-align:-0.05em"></span> live</span>
-      <span><span style="display:inline-block;width:0.8em;height:0.8em;background:#B3245F;vertical-align:-0.05em"></span> decided by write order</span>
+      <span><span style="display:inline-block;width:0.8em;height:0.8em;background:#FDE725;vertical-align:-0.05em"></span> live</span>
+      <span><span style="display:inline-block;width:0.8em;height:0.8em;background:#440154;vertical-align:-0.05em"></span> dead</span>
+      <label><input type="checkbox" id="ea-conf"> show cells decided by write order <span style="display:inline-block;width:0.8em;height:0.8em;background:#F0436E;vertical-align:-0.05em"></span></label>
       <span id="ea-stats" aria-live="polite"></span>
     </figcaption>
   </figure>
@@ -301,15 +302,15 @@ function eaStep(c, L, Q, out, g0, g1) {
   }
 }
 
-  const L = 100, P = 0.5 + 1 / (2 * Math.sqrt(2)), Q = (1 - P) * P, S = 5;
+  const L = 100, P = 1 / (1 + Math.exp(-1 / Math.sqrt(2))), Q = (1 - P) * P, S = 5;
   const cv = document.getElementById("ea-canvas"), cx = cv.getContext("2d");
-  const play = document.getElementById("ea-play"), stats = document.getElementById("ea-stats");
+  const play = document.getElementById("ea-play"), stats = document.getElementById("ea-stats"), showConf = document.getElementById("ea-conf");
   let c, out = new Int8Array(L * L), g0 = new Int8Array(L * L), g1 = new Int8Array(L * L), t, seen, running, timer, done;
   function draw(conf) {
-    cx.fillStyle = "#FFFFFF"; cx.fillRect(0, 0, L * S, L * S);
+    cx.fillStyle = "#440154"; cx.fillRect(0, 0, L * S, L * S);
     for (let i = 0; i < L * L; i++) {
-      const col = conf && conf[i] ? "#B3245F" : (c[i] ? "#586474" : null);
-      if (col) { cx.fillStyle = col; cx.fillRect(Math.floor(i / L) * S, (i % L) * S, S, S); }
+      const col = showConf.checked && conf && conf[i] ? "#F0436E" : (c[i] ? "#FDE725" : null);
+      if (col) { cx.fillStyle = col; cx.fillRect((i % L) * S, Math.floor(i / L) * S, S, S); }
     }
   }
   function reset() {
