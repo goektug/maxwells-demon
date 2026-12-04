@@ -51,6 +51,8 @@ The scheme (wire format version 3), command-line tool, attack suite, memory scan
 
 Linux and Python 3.10 or newer with numpy (`pip install numpy`). The code locks secrets in RAM, which needs root or a raised limit (`ulimit -l unlimited`); without it the code still runs, but secrets could be swapped to disk.
 
+The scheme, the command-line tool and the tests need only numpy. The research code needs more: `tools/params.py` needs mpmath; the experiments need numba, python-sat and scipy (`pip install mpmath numba python-sat scipy`); `tools/validate_lattice.py` needs fpylll.
+
 ## Try it in one minute
 
 ```bash
@@ -360,10 +362,12 @@ The runs in the original repositories use side 100: 100² = 10,000 cells in 2D a
 
 > **Can a truly local patch attack run Equation Automata backwards at full size (3D 100³ and 4D 10⁴; 2D 100² already falls to the plain solver in minutes), for the original rule and the Frustrated Ising rule, at 1 or 2 steps?**
 
-- **If yes, in reasonable time:** the automaton is not a one-way function at any size, and the open challenge falls with it.
+- **If yes:** the automaton is not a one-way function at any size, and the open challenge falls with it. "Yes" means a verified preimage for each target within **24 hours on one machine with 8 GB of memory**, with time growing at most polynomially in cells across at least three lattice sizes.
 - **If it fails, or its cost grows exponentially with window size or lattice size:** that would be the first real evidence that frustration, dimension and size protect the automaton.
 
-The slab attack in `experiments/ea_patch.py` is a starting point but not the answer, because it still encodes the whole lattice. Attempts, code and timings are welcome as issues or pull requests; the published challenge targets (`experiments/ea_challenge.json`) are the place to start.
+The slab attack in `experiments/ea_patch.py` is a starting point but not the answer, because it still encodes the whole lattice.
+
+**Suggested setup, so attempts can be compared.** Sweep cube-shaped windows from 4³ to 8³, overlapping their neighbours by **2 × T cells** for T steps: after one step a cell depends on cells up to 2 away, so that overlap is the least that keeps windows consistent. A window much smaller is underdetermined and backtracking explodes; one much larger defeats the point. For each attempt, report the window size, the overlap, the number of backtracks, the time and the peak memory. Attempts, code and timings are welcome as issues or pull requests; the published challenge targets (`experiments/ea_challenge.json`) are the place to start.
 
 **The physics points are not where the hardness is.** In both 2D and 3D, the hardest instances sit near p = 0.5, where the starting lattice carries the most information. sin²(π/8) is among the easiest densities, and β_c is no harder than its neighbours.
 
