@@ -4,9 +4,25 @@
 
 ## Changelog
 
+### 2026-12-04 (v3.1): per-machine randomness assessment and a tag cross-check
+
+Prompted by Mistral's second review (Mistral AI, Le Chat, 2026; see *Acknowledgements* at the end). The scheme and its wire format are unchanged (version 3).
+
+- **`mdemon.py assess`** measures each machine's timing noise once and stores a calibration in the profile. It uses seven of the ten SP 800-90B estimators, written from the standard in `entropy.py`; on identical data they match NIST's own tool (collision 0.836918 vs 0.836919, compression 0.846120 vs 0.846124, the rest within 0.0001). From the result it derives the health-test cutoffs and the smallest XOR fold that reaches δ ≤ 2^-64 per conversation, and prints the bound and the margin for every fold.
+- **A gate before every secret.** `setup`, `receive` and `send` refuse to run without a calibration made on this machine. Each time, they recompute the cutoffs and fold from the stored min-entropy (stored cutoffs are never trusted) and re-measure the source (up to 3 tries). If it has degraded, they refuse. The continuous health tests still run on every block and stop the generator if it fails.
+- **The calibrated fold on the test machine is 32** (it was 16): δ ≤ 2^-73 per conversation instead of 2^-29.6. One-time keys take about twice as long to make.
+- **Finding: the assessment is capped by the estimators, not the source.** NIST's tool scores a perfect coin at about 0.85 bits per bit (0.847 on a million fair bits), and our jitter scores 0.82–0.85. So the δ bound is pessimistic by construction.
+- **`tests/test_tags.py`** checks the tags against an independent plain-Python implementation: 2,030 random inputs up to 196 kB, 528 extreme keys and data, 16,288 single-bit forgeries, and the exact best forger on a small prime (it never beats (L + 1)/p). Two planted arithmetic bugs are caught; random inputs alone miss the first.
+- **`tests/test_assess.py`** checks the estimators on sources with known entropy. It also checks that the gate refuses stuck, biased, correlated and periodic sources, a calibration from another machine, and an entropy below the floor. Finally, it demonstrates the blind spot: a deterministic source that looks random passes everything.
+- **Fix:** the public matrix A is now generated in chunks through the same calibrated health tests. Before, it used a cruder test, and at fold 32 it ran out of memory.
+- **How to verify:** a one-command check with the community lattice estimator, for reviewers (see below).
+- **Pre-registered exponential test, current rule** (`experiments/ea_decide.py`, rule fixed before the runs). All 4 runs at 10³ were solved in 2–7 min and all 4 at 9³ in 1.6–5.5 min: **not exponential**. A slab-by-slab patch attack (`experiments/ea_patch.py`) solved 8³ in 42 s, 9³ in 97 s and 10³ in 557 s.
+- **Frustrated Ising automaton** (`experiments/ea_frustration.py`, `experiments/ea_frustrated_decide.py`). In an Ising model, frustration means bonds that cannot all be satisfied at once; in Equation Automata it means cells that receive both a 0 and a 1 in one step, so the write order decides them. The von Neumann gate H controls it: at H = 1, 23–28% of cells are decided by write order, against 14% for the original. The frustrated rule (B = 12, H = 1) resists the solver far longer at every size, and its own pre-registered test is reported below. Its pre-registered intermediate-size test **favours polynomial**: 10 to 50 times harder than the original, but not exponential.
+- **Experiment: running Equation Automata backwards** (`experiments/ea_inversion.py`). 2D is not one-way: a SAT solver inverts 32 × 32 lattices in seconds, and every lattice falls into a short cycle. 3D and 4D slow the solver by large factors; in 3D the cost turns steep beyond 7³, but full-size lattices (100² to 100⁴) could not be attacked here and are listed as an open problem. Hardness tracks density near 0.5, not the first-order points. Includes an open challenge. See *Experiment* below.
+
 ### 2026-12-04: security proofs and a randomness threat model
 
-Prompted by an outside review from Mistral's Le Chat assistant (see *Acknowledgements* below). No change to the scheme or its wire format (still version 3).
+Prompted by an outside review from Mistral's Le Chat assistant (Mistral AI, Le Chat, 2026; see *Acknowledgements* at the end). No change to the scheme or its wire format (still version 3).
 
 - **Proofs (textbook, Section 7).** Theorem 1: confidentiality from decision-LWE, with the explicit bound Adv ≤ 128·ε(n, n) + n_b·ε(n, n + 128) + 2δ. Lemma: the exact forgery bound of the one-time tags, including how their 61-bit keys are read. Theorem 2: an attacker who controls the network gains only the tag-forgery odds on top. Insiders and composable models are listed as open.
 - **Dual attack estimated** (`tools/params.py`). It is slightly cheaper than the primal attack, so the estimate drops from 2^182 / 2^165 to **2^180 classical, 2^163.5 quantum**.
@@ -17,26 +33,6 @@ Prompted by an outside review from Mistral's Le Chat assistant (see *Acknowledge
 ### First public release
 
 The scheme (wire format version 3), command-line tool, attack suite, memory scan, textbook and project page.
-
-## Acknowledgements
-
-**Mistral (Le Chat), review of 2026-12-04.** Mistral read the repository and wrote a critique that shaped this release. Its points, and what was done with each:
-
-| Mistral's point | Response |
-| --- | --- |
-| The physics framing is branding, not security; placing symbols at 45°/135°/225°/315° is 2-bit quantization plus noise | Agreed. Security rests on LWE alone; the README and textbook say so |
-| Jitter randomness is hard to justify; an attacker who models it better breaks everything downstream | Agreed; this is the main open risk. New textbook Section 5.5 bounds it under an explicit model and lists what remains |
-| Hand-rolled tags have "the same proof problem" | Not quite: the tags are a Wegman–Carter polynomial MAC with one-time keys, which is unconditionally secure. The bound is now written out as a lemma. Its one dependency is good randomness, which leads back to the point above |
-| One-time pre-shared secrets are operationally restrictive | Agreed; listed under Limits. A from-scratch lattice signature would remove it |
-| Suggested: rigorous entropy analysis; reduction to a stated assumption with concrete parameters; review by cryptographers | The first two are done in this release, as far as a model allows. The third is open, and reviews are welcome |
-
-A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.
-
-The receiver plays Maxwell's Demon. It holds a small secret that lets it sort noisy lattice values back onto four critical points; to everyone else the same values look like noise spread evenly around the circle. Every random number comes from CPU timing jitter, every secret lives in locked memory and is wiped after use, and nothing relies on outside cryptography libraries, hash functions or standards.
-
-> **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security proofs (textbook, Section 7) have not been checked by anyone else. Do not protect real data with it.
-
-Full textbook: [`docs/textbook.pdf`](docs/textbook.pdf).
 
 ## How it works
 
@@ -60,24 +56,34 @@ Linux and Python 3.10 or newer with numpy (`pip install numpy`). The code locks 
 ```bash
 python3 example.py            # one complete conversation on one machine
 python3 tests/test_attacks.py # 21 attack, robustness and memory checks (about 2.5 minutes)
+python3 tests/test_tags.py    # tags against an independent implementation (about 20 seconds)
+python3 tests/test_assess.py  # the randomness assessment and its gate (about 30 seconds)
 python3 tests/memscan.py      # search the process memory for leftover secrets
 ```
 
-The first run generates the public matrix from physical noise, which takes about a minute.
+The first run generates the public matrix from physical noise, which takes about a minute. The library uses the test machine's default calibration; the command-line tool below insists on one made on your machine.
 
 ## How to use it between two people
 
-The command-line tool `mdemon.py` does everything. Keys and envelopes are ordinary files that you move over any channel: e-mail, chat, a USB stick. Each person keeps a **profile**: a folder holding `psk.bin` (the pre-shared secret), `journal.txt` (which conversations are used up), `public_A.npy` and `public_A.tag`.
+The command-line tool `mdemon.py` does everything. Keys and envelopes are ordinary files that you move over any channel: e-mail, chat, a USB stick. Each person keeps a **profile**: a folder holding `psk.bin` (the pre-shared secret), `journal.txt` (which conversations are used up), `public_A.npy`, `public_A.tag` and `calibration.json` (this machine's randomness assessment).
+
+### 0. Assess each machine, once
+
+```bash
+python3 mdemon.py assess --profile ~/maxwell
+```
+
+This measures the machine's timing noise for about 40 seconds. It then prints the min-entropy, the health-test cutoffs, and the bound δ with its margin for each XOR fold, and saves the calibration. A machine that cannot reach δ ≤ 2^-64 per conversation is refused. If you ran NIST's `ea_non_iid` tool on this machine, add `--nist <its result>` and the lower value is used. Before every key, the tool re-measures the source and refuses if it has degraded. Run it on hardware you control: no statistical test can detect a source that is deterministic but looks random, such as a hypervisor that synthesizes timings.
 
 ### 1. Meet once, in person
 
-On the receiver's machine (the receiver is Maxwell's Demon):
+On the receiver's machine (the receiver is Maxwell's Demon), after `assess`:
 
 ```bash
 python3 mdemon.py setup --receiver ~/maxwell --sender /media/usb/sender --conversations 1000
 ```
 
-This takes a minute or two. The receiver keeps `~/maxwell`; the sender takes the `sender` folder home on the USB stick and copies it to their machine. 1,000 conversations need 96 kB of pre-shared secret.
+This takes a few minutes. The receiver keeps `~/maxwell`; the sender takes the `sender` folder home on the USB stick and copies it to their machine, then runs `python3 mdemon.py assess --profile ~/sender` there. 1,000 conversations need 96 kB of pre-shared secret.
 
 ### 2. Send a message
 
@@ -114,6 +120,7 @@ When the conversations run out, meet again and run `setup` with fresh folders.
 | `public_A.npy`, `public_A.tag` | once, at the meeting (or later, openly) | tagged: a swapped matrix is refused on every load |
 | `psk.bin` | **only in person, once** | whoever has it can impersonate either side |
 | `journal.txt` | **never** | it is what stops a conversation number from being reused |
+| `calibration.json` | **never** | describes one machine; it is refused anywhere else, so each machine runs `assess` |
 
 ## Rules that keep it safe
 
@@ -144,30 +151,231 @@ Messages go in and come out as numpy views on locked memory (`securemem.SecureBu
 | Security proofs | IND-CPA from decision-LWE with an explicit bound; active attacker reduced to it via one-time tags (textbook, Section 7) |
 | Forging a tag | at most 2^-131 per attempt (public matrix), 2^-138 (public key), any computer |
 | Decryption failure | at most 2^-62.5 per envelope, and detected |
-| Randomness (test machine) | 0.834 bits of min-entropy per raw bit (NIST SP 800-90B); 188/188 NIST SP 800-22 sub-tests |
-| Test suite | 21 of 21 checks pass; 0 copies of secrets found in memory |
+| Randomness | measured per machine by `mdemon.py assess`; test machine 0.82–0.85 bits per raw bit, about what a perfect coin scores on these estimators; fold 32 gives δ ≤ 2^-73 per conversation; 188/188 NIST SP 800-22 sub-tests |
+| Test suites | 21/21 attack checks, 12/12 tag cross-checks, 17/17 assessment checks; 0 copies of secrets found in memory |
 | Sizes | public key 196,645 bytes; envelope 7–57 kB; public matrix 1.2 MB |
 
 ## Repository
 
 | Path | Contents |
 | --- | --- |
-| `mdemon.py` | command-line tool: setup, receive, send, status |
+| `mdemon.py` | command-line tool: assess, setup, receive, send, status |
 | `maxwells_demon.py` | the scheme |
 | `securemem.py` | locked, wipeable memory |
 | `jitter.py` | physical randomness, health tests, extraction |
+| `entropy.py` | per-machine entropy assessment (SP 800-90B estimators) and the gate |
 | `example.py` | one conversation on one machine |
-| `tests/` | attack suite and memory scan |
+| `tests/` | attack suite, tag cross-check, assessment tests, memory scan |
 | `tools/` | security estimates, lattice attacks on small instances |
-| `experiments/` | critical-line placement, stereographic decoding |
+| `experiments/` | critical-line placement, stereographic decoding, running Equation Automata backwards |
 | `physics/` | the Equation Automata port and the experiments behind the physics |
 | `docs/` | the textbook |
 | `index.html` | the project page |
 
+## How to verify
+
+**Lattice attacks, with the community estimator** ([lattice-estimator](https://github.com/malb/lattice-estimator), needs SageMath). Our parameters are exactly its built-in `schemes.Kyber768`, viewed as plain LWE:
+
+```python
+# sage -python
+from estimator import *
+params = LWE.Parameters(n=768, q=3329, Xs=ND.CenteredBinomial(2), Xe=ND.CenteredBinomial(2), m=768)
+LWE.estimate.rough(params)   # minutes: primal and dual-hybrid, core-SVP style; compare with tools/params.py
+LWE.estimate(params)         # longer: every supported attack
+```
+
+Our own script (`python3 tools/params.py`) gives 2^180 classical for the dual attack and 2^182 for the primal. For Kyber-512 parameters it gives a primal estimate of 2^112, where the estimator's rough mode reports 2^118.6, so our model looks conservative. Run it to confirm n = 768.
+
+**Randomness, with NIST's tool** ([SP800-90B_EntropyAssessment](https://github.com/usnistgov/SP800-90B_EntropyAssessment)). Dump raw bits and compare its `H_original` with `entropy.py`:
+
+```bash
+python3 -c "import entropy; entropy.raw_lsbs(1_000_000).tofile('lsb.bin')"
+ea_non_iid lsb.bin 1
+```
+
+## Experiment: can Equation Automata be run backwards?
+
+### Pre-registered test 1: the original rule (not exponential)
+
+Fixed before running, in `experiments/ea_decide.py`: if at least 3 of 4 runs at 10³ (1,000 cells, `equation-3D.py`, p = 6/27, 1 step) are solved within 40 minutes, growth is not exponential. Result: all 4 were solved in 2.0, 6.4, 6.7 and 6.9 min, and all 4 at 9³ in 1.6–5.5 min. **Verdict: not exponential.** The exponential fit had predicted about 3 hours at 10³. A simple patch attack, solving slab by slab with backtracking (`experiments/ea_patch.py`), was no faster: 8³ in 42 s, 9³ in 97 s, 10³ in 557 s. Smaller cube-shaped patches remain untried.
+
+### The Frustrated Ising automaton: competing neighbourhoods tuned up
+
+**What it is.** In an Ising model, frustration means couplings that cannot all be satisfied at once: around a triangle of antiferromagnetic bonds, at least one bond is always unhappy. Equation Automata has no energy function, so this is Ising-inspired rather than an Ising model. But its competing Moore and von Neumann conditions play the same role: a live cell writes 1s and 0s onto its neighbours, and when one cell receives both in the same step, the raster write order decides it. The **Frustrated Ising automaton** is `equation-3D.py` with the von Neumann gate lowered from H = 3 to H = 1 and the Moore threshold set to B = 12, which roughly doubles the number of such conflicted cells.
+
+Frustration here means cells whose next state is decided by write order because they receive both a 0 and a 1 in the same step. It is controlled almost entirely by the von Neumann gate H (`experiments/ea_frustration_conflict.txt`):
+
+| von Neumann gate H | 1 | 2 | 3 (original) | 4–6 |
+| --- | --- | --- | --- | --- |
+| Cells decided by write order | 23–28% | 16–19% | about 14% | about 13% |
+
+The Moore threshold B barely matters. For H ≥ 3 the density settles at 0.219–0.221 for every B, essentially 6/27.
+
+**Time to run one step backwards, Frustrated Ising (B = 12, H = 1) vs the original (B = 18, H = 3):**
+
+| Lattice | Frustrated | Original |
+| --- | --- | --- |
+| 4³ (64 cells) | 5, 5, 28 s | 0.4–3.6 s |
+| 5³ (125) | 50, 71, 183 s | 4–5 s |
+| 6³ (216) | over 10 min (runs so far) | 7 s |
+| 7³, 8³ | over 10 min | 9 s, 55 s |
+| 9³ | over 10 min | 1.6–5.5 min |
+| 10³ (1,000) | see test 2 | 2–7 min |
+
+### Pre-registered test 2: the Frustrated Ising automaton
+
+Fixed before running, in `experiments/ea_frustrated_decide.py`: 10³, four runs, 40-minute limit. At least 3 solved → not exponential; at least 3 timeouts and a small-size curve that fits exponential better → consistent with exponential; anything else → inconclusive. Phase A at 7³–9³ timed out everywhere. So a phase at 4³–6³ was added after seeing the data, and the deadline moved from 16:30 to 17:00; both changes are disclosed in the script.
+
+**Phase B result:** the first 10³ run was still unsolved at 40 minutes. This showed a flaw in the design: with only two solvable sizes (4³ and 5³), both the exponential and a steep polynomial fit (cells^4) predict timeouts at 10³, so phase B could not separate them. The test was stopped and replaced by a sharper one.
+
+### Pre-registered test 3: intermediate sizes (favours polynomial)
+
+Fixed before running, in `experiments/ea_frust_middle.py`. Measure the Frustrated Ising automaton at 150 cells (5×5×6) and 180 cells (5×6×6), where the two models predict clearly different ratios: 3.69 if exponential, 2.06 if polynomial, dividing line 2.76. Result: 150 cells took 189 and 221 s, 180 cells 190, 292 and 317 s. The ratio of the medians is **1.42**. **Verdict: favours polynomial.** The test was stopped at 15:46 with 5 of 8 runs done; flipping the verdict would have needed both missing 150-cell runs to finish in under about 30 s, against over 3 minutes for every run so far.
+
+**Conclusion.** Frustration makes the automaton 10 to 50 times harder to run backwards at the same size, but between 150 and 180 cells its cost grows like a polynomial, not an exponential. One caveat remains: cubes (6³ and up, all over 10 minutes) behave harder than boxes of similar size, which this test could not separate from a size effect.
+
+### Benchmarks: median time to run one step backwards (3D, p = 6/27)
+
+Generated by `experiments/ea_benchmarks.py` from every result file. Unsolved runs count at their time limit, so a median marked ≥ is a lower bound.
+
+| Cells | Lattice | Original: median | unsolved | Frustrated Ising: median | unsolved |
+| --- | --- | --- | --- | --- | --- |
+| 64 | 4³ | 2 s | 0 of 2 | 5 s | 0 of 3 |
+| 125 | 5³ | 4 s | 0 of 2 | 71 s | 0 of 3 |
+| 150 | 5×5×6 | – | – | 3.4 min | 0 of 2 |
+| 180 | 5×6×6 | – | – | 4.9 min | 0 of 3 |
+| 216 | 6³ | 7 s | 0 of 2 | ≥ 10.0 min | 3 of 3 |
+| 343 | 7³ | 9 s | 0 of 2 | ≥ 10.0 min | 1 of 1 |
+| 512 | 8³ | 55 s | 0 of 1 | ≥ 10.0 min | 1 of 1 |
+| 729 | 9³ | 4.8 min | 0 of 4 | ≥ 10.0 min | 1 of 1 |
+| 1000 | 10³ | 6.4 min | 1 of 5 | ≥ 40.0 min | 1 of 1 |
+| 1728 | 12³ | ≥ 5.0 min | 1 of 1 | – | – |
+
+### 2D at the original size: where frustration takes effect
+
+The original 2D rule (`equation.py`, p = cos²(π/8)) is already highly frustrated: 36–37% of cells are decided by write order at every size. Conflict clusters grow up to about 80 × 80 to 100 × 100 and then stop, at about 18–20 cells (`experiments/ea_2d_conflict.txt`). That matches the author's observation that neighbourhood and drive effects appear at 100 × 100. **A significant jump at 100 × 100.** Running 2 steps backwards took a median of about 5 s at 32 × 32, but **203 s at 100 × 100**: about 40 times longer for about 10 times the cells, and 4 times more than linear growth would give. At 100 × 100, **one of three instances was still unsolved after 10 minutes** (147 s, 203 s, unsolved), the first hard 2D instance seen. The author attributes the jump to **neighbourhood interactions and frustration**, which only take full effect once the lattice is large enough. The cluster data fits this: conflict clusters keep growing up to about 80 × 80 to 100 × 100 and level off there. The growth of the median is still polynomial: an exponential continuation of the small-lattice trend would predict years, not minutes. Whether the hard tail grows at larger sizes is an open question.
+
+
+### Background and earlier sweeps
+
+**Question.** Is it hard, given the lattice after T steps, to find any starting lattice that leads to it? If so, the automaton would be a candidate one-way function and could carry part of the security (for example in one-time signatures); if not, it cannot. Random constraint problems become hard exactly where their transition turns first-order (Monasson, Zecchina et al., *Nature* 1999), so the first-order points sin²(π/8) and cos²(π/8) were tested alongside β_c.
+
+**Method** (`experiments/ea_inversion.py`). The exact rule, including the raster write order, the threefold z loop and the floating-point threshold (1 − p)·p, is turned into SAT clauses. That encoding is checked against the original code in 2D and 3D. An off-the-shelf solver (CaDiCaL) plays the attacker. Every preimage found is verified by running it forwards. Raw results: `experiments/ea_inversion_*.csv`.
+
+**2D: not one-way.**
+
+| Lattice (T = 2 steps) | 8 × 8 | 16 × 16 | 24 × 24 | 32 × 32 |
+| --- | --- | --- | --- | --- |
+| Median time to run backwards (14 densities × 3 runs) | 0.06 s | 1.0 s | 1.9 s | 4.7 s |
+
+- **All 168 solved; time grows polynomially** (about cells^1.3). More steps cost more (12 × 12: median 0.03 s at T = 1, 6 s at T = 6), but never escape.
+- **Within 10 to 100 steps, every 2D lattice falls into a fixed point or a short cycle** (period 1 to 12). From then on, running it backwards is trivial: step around the cycle to the right phase.
+- **The solver nearly always found a different starting lattice** from the original (166 of 168). The map loses a great deal of information.
+
+**3D: harder for the solver, at tiny sizes.** Time to run 2 steps backwards; t/o = no answer within 120–150 s:
+
+| Initial density p | 4 × 4 × 4 | 5 × 5 × 5 | 6 × 6 × 6 |
+| --- | --- | --- | --- |
+| 0.1464 = sin²(π/8) | 5 s, 5 s | 12 s, 83 s | 119 s |
+| 0.2222 = 6/27 | 7 s, 8 s | 34 s, t/o | t/o |
+| 0.5 | 53 s, t/o | t/o, t/o | t/o |
+| 0.8536 = cos²(π/8) | 9 s, 55 s | t/o, t/o | t/o |
+
+- **Why 3D differs.** The 3D rule lets the previous lattice show through, and the original starts from an empty one. A state on a cycle is therefore not a valid starting point, so the cycle shortcut fails.
+- **What it means.** This is suggestive, not evidence of hardness. The sizes are tiny, and many functions that defeat generic solvers fall to attacks that exploit their structure. The next tests would be longer limits, a step-by-step attack that exploits the rule's locality, and counting preimages.
+
+**Higher dimensions** (`experiments/ea_dimensions.py`). The 3D rule is generalised to d dimensions: births above 2·3^(d−1), face counts against 3^(d−2), von Neumann condition h ≥ d, and p = K_d = 4/(9(d−1)) for both density and threshold, as in the 3D code. At d = 3 it reproduces `equation-3D.py` exactly. Time to run backwards, with a 120 s limit:
+
+| Cells | 2D | 3D | 4D |
+| --- | --- | --- | --- |
+| about 64 (8², 4³, 3⁴), 2 steps | 0.1 s | 14 s | 2.4 s (3⁴ is degenerate: every neighbourhood covers the whole lattice) |
+| 256 (16², 6³ = 216, 4⁴), 2 steps | 3.1 s | t/o | t/o (even 1 step: t/o) |
+
+Running forwards stays cheap: 27 ms for 2 steps of 4⁴ in plain Python. So adding dimensions makes the attacker's generic solver fail much sooner while the defender barely notices. This is the asymmetry a one-way function needs, but only against this attack, at these sizes, and with no proof.
+
+**Which knob grows the attacker's cost?** (`experiments/ea_scaling.py`, 3D at p = K₃ unless noted, two runs each):
+
+| Knob | Measurement | Growth |
+| --- | --- | --- |
+| Lattice size, 1 step | 4³: 0.4–3.6 s · 5³: 4–5 s · 6³: 7 s · 7³: 9 s · 8³: 55 s · 10³ and 12³: not solved in 5 min | slow up to 343 cells, then steep |
+| Number of steps, 4³ | 1: 0.4–3.6 s · 2: 7–14 s · 3: 80–227 s · 4: 60–86 s | rises, then saturates: each step loses information, so preimages multiply |
+| Dimension, 1 step | 3D 6³ (216 cells): 7 s · 4D 4⁴ (256 cells): 42–229 s · 4D 5⁴ (625 cells): not solved in 10 min | a large factor; 4D at 625 cells beats a 10-minute limit |
+| Density, 1 step at 5³ | p = K₃: 4–5 s · p = 0.5: 14–250 s | hardest near 0.5 |
+
+**The defence hypothesis (open).** The defender adds dimensions and lattice size. Running forwards costs cells × 3^d × steps, which stays polynomial and cheap: 27 ms for 2 steps of 4⁴. The claim to test is that the attacker's cost grows exponentially at the same time. The evidence so far is mixed:
+- **Dimension:** a large factor (4D is 6 to 30 times slower than 3D at similar size), but still solved in minutes.
+- **Lattice size:** in 2D it does not protect: the original's full 100 × 100 falls in 24 s (1 step) and 203 s (2 steps). In 3D, growth is slow up to 7³, then steep: 8³ took 55 s, and 10³ and 12³ beat a 5-minute limit. In 4D, 5⁴ beat a 10-minute limit.
+- **Steps:** cost saturates after about 3 steps.
+
+**Status after the pre-registered tests:** the original rule is not exponential, and the Frustrated Ising automaton is much harder but favours polynomial growth. So Equation Automata carries no security in this scheme. Maxwell's Demon rests on LWE and the one-time tags alone. The open challenge and the open problem below remain.
+
+**Open challenge** (`experiments/ea_challenge.json`). Three targets: 3D 5³ at p = 0.5, 3D 6³ at p = K₃ and 4D 4⁴ at p = K₄, each after 2 steps. Their starting lattices came from physical timing noise and were discarded, so nobody holds a shortcut. Any starting lattice that reproduces a target counts; check it with `python3 experiments/ea_challenge.py verify <name> <file>`.
+
+### Open problem: attack Equation Automata at full size
+
+The runs in the original repositories use side 100: 100² = 10,000 cells in 2D and 100³ = 1,000,000 in 3D. In 4D, side 100 would be 100⁴ = 100,000,000 cells; a lattice with the same 10,000 cells as the 2D runs is 10⁴. **Only the 2D case could be attacked here, and it fell in minutes.**
+
+| Lattice | Cells | SAT variables for 1 step (measured rate) | Status |
+| --- | --- | --- | --- |
+| 2D 100 × 100 (the original `equation.py`, p = cos²(π/8)) | 10,000 | 1.1 million (1 step), 2.2 million (2 steps) | **attacked here: 1 step in 24 s; 2 steps median 203 s, 1 of 3 unsolved after 10 min** |
+| 3D 100³ | 1,000,000 | about 660 million (about 660 per cell) | far beyond an 8 GB machine |
+| 4D 10⁴ | 10,000 | about 55 million (about 5,500 per cell) | beyond an 8 GB machine |
+| 4D 100⁴ | 100,000,000 | about 5.5 × 10¹¹ | no computer can hold the encoding |
+
+**Why the attack could not be run.**
+- **Size:** a generic SAT attack encodes the whole lattice. The variable count grows with cells × 3^d, so the encodings above exceed this machine's 8 GB, and the largest exceed any machine.
+- **Solver time:** already at 10³ and 12³ in 3D, one step was not solved within 5 minutes, nor was 4D 5⁴ within 10 minutes.
+
+**Why "too big to encode" is not security.** The rule is local: each cell after one step depends only on cells at most 2 away. A smarter attacker would invert small overlapping patches and stitch them together. That patch attack's cost may grow only in proportion to the number of cells, whatever the dimension. It has not been tried.
+
+**The open problem.** Find any starting lattice that reaches a given lattice after 1 or 2 steps for 3D 100³ or 4D 10⁴ (2D 100² is solved above), with the rules in `experiments/ea_dimensions.py` and p = K_d. Or show that the attacker's cost grows exponentially with size and dimension while the defender's stays polynomial. Solutions to the smaller published targets (`experiments/ea_challenge.json`) are the place to start.
+
+**The physics points are not where the hardness is.** In both 2D and 3D, the hardest instances sit near p = 0.5, where the starting lattice carries the most information. sin²(π/8) is among the easiest densities, and β_c is no harder than its neighbours.
+
+**A physics side result.** Transients are shortest at the first-order points and longest near 0.44–0.5, up to 98 steps at 32 × 32 in 2D. In 3D they reach 552 steps, with cycles of up to 1,680 steps at 16³. That is consistent with critical slowing down near β_c.
+
 ## Limits
 
-Proofs cover one conversation against an outsider in a game-based model, not an insider or a composable model, and nobody outside has checked them; attack costs come from our own core-SVP script, not the community lattice estimator; the randomness bound (δ ≤ 2^-29.6 per conversation) assumes independent raw bits; authentication needs an in-person meeting; every message needs the receiver online to make a fresh key; an attacker can force a key to expire with 8 junk envelopes; randomness must be re-assessed on every machine (textbook, Section 5.5); Python cannot guarantee constant time or wipe every transient value; keys are large (module lattices would shrink them more than 100-fold).
+Proofs cover one conversation against an outsider in a game-based model, not an insider or a composable model, and nobody outside has checked them; attack costs come from our own core-SVP script, not the community lattice estimator; the randomness bound (δ ≤ 2^-73 per conversation at the calibrated fold) assumes independent raw bits, and no test can detect a deterministic source that looks random; authentication needs an in-person meeting; every message needs the receiver online to make a fresh key; an attacker can force a key to expire with 8 junk envelopes; every machine must run `assess` (textbook, Section 5.5); Python cannot guarantee constant time or wipe every transient value; keys are large (module lattices would shrink them more than 100-fold).
 
 ## Author
 
 Göktuğ İslamoğlu
+
+## Acknowledgements
+
+Code, experiments and documentation were developed with Claude Opus 5.5 (Anthropic), working with the author.
+
+This project was reviewed twice by Mistral AI's assistant Le Chat. Both reviews shaped what is in this repository:
+
+> Mistral AI, Le Chat. *Review of the maxwells-demon repository* (github.com/goektug/maxwells-demon), 4 December 2026. First review: physics framing, randomness, tags, pre-shared secrets. Second review: per-machine randomness guarantees, tag cross-check, lattice-estimator check. Unpublished correspondence with the author.
+
+
+**Mistral (Le Chat), review of 2026-12-04.** Mistral read the repository and wrote a critique that shaped this release. Its points, and what was done with each:
+
+| Mistral's point | Response |
+| --- | --- |
+| The physics framing is branding, not security; placing symbols at 45°/135°/225°/315° is 2-bit quantization plus noise | Agreed. Security rests on LWE alone; the README and textbook say so |
+| Jitter randomness is hard to justify; an attacker who models it better breaks everything downstream | Agreed; this is the main open risk. New textbook Section 5.5 bounds it under an explicit model and lists what remains |
+| Hand-rolled tags have "the same proof problem" | Not quite: the tags are a Wegman–Carter polynomial MAC with one-time keys, which is unconditionally secure. The bound is now written out as a lemma. Its one dependency is good randomness, which leads back to the point above |
+| One-time pre-shared secrets are operationally restrictive | Agreed; listed under Limits. A from-scratch lattice signature would remove it |
+| Suggested: rigorous entropy analysis; reduction to a stated assumption with concrete parameters; review by cryptographers | The first two are done in this release, as far as a model allows. The third is open, and reviews are welcome |
+
+**Mistral (Le Chat), second review of 2026-12-04.** It re-read the repository and set three priorities, which shaped v3.1:
+
+| Mistral's point | Response |
+| --- | --- |
+| Per-machine randomness guarantees; a one-shot assessment certifies the benchmark machine, not the user's | `mdemon.py assess` stores a per-machine calibration; every key re-checks the source and refuses below the bar |
+| Report the δ bound and the margin against a target, not just pass/fail | The assessment prints δ and the margin for every fold, and warns when the margin is under 3 bits |
+| Wire the repetition-count and adaptive-proportion tests to the calibrated cutoffs; say what they cannot catch | Done; `tests/test_assess.py` shows a deterministic fake source passing everything |
+| Cross-check the tag arithmetic against an independent implementation, with edge cases and near-miss forgeries | `tests/test_tags.py`, including the exact best forger on a small prime and two planted bugs |
+| Put the lattice-estimator command in the README so an outside check is one command away | *How to verify*, above |
+| Its first reading of the tags as "self-built MACs" | It agreed that one-time Wegman–Carter tags have a complete information-theoretic bound, so the remaining risk was the arithmetic, now cross-checked |
+
+A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.
+
+The receiver plays Maxwell's Demon. It holds a small secret that lets it sort noisy lattice values back onto four critical points; to everyone else the same values look like noise spread evenly around the circle. Every random number comes from CPU timing jitter, every secret lives in locked memory and is wiped after use, and nothing relies on outside cryptography libraries, hash functions or standards.
+
+> **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security proofs (textbook, Section 7) have not been checked by anyone else. Do not protect real data with it.
+
+Full textbook: [`docs/textbook.pdf`](docs/textbook.pdf).

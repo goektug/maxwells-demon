@@ -13,35 +13,13 @@ FOLD = 16
 class HealthError(RuntimeError):
     pass
 
-def _raw(n):
-    out = np.empty(n, dtype=np.int64); pc = time.perf_counter_ns; x = 0; prev = pc()
-    for i in range(n):
-        for _ in range(8): x ^= i
-        t = pc(); out[i] = t - prev; prev = t
+def bits(n, chunk=1 << 16):
+    """Physical bits in ordinary memory, for public values such as the matrix A. Same source, same calibrated
+    health tests and fold as fill_bits; generated in chunks so memory stays small at any fold."""
+    out = np.empty(n, dtype=np.uint8)
+    for lo in range(0, n, chunk):
+        fill_bits(out[lo:lo + chunk])
     return out
-
-def _health(d):
-    # repetition count: no value may repeat absurdly many times in a row
-    run = np.diff(np.flatnonzero(np.diff(np.r_[np.nan, d, np.nan]) != 0)).max()
-    if run > 40: raise HealthError(f"repetition count {run}")
-    # adaptive proportion: in windows of 512, the most common value must stay below 50%
-    for w in range(0, d.size - 511, 512):
-        if np.unique(d[w:w + 512], return_counts=True)[1].max() > 256: raise HealthError("adaptive proportion")
-
-def bits(n):
-    d = _raw(n * FOLD); _health(d)
-    return np.bitwise_xor.reduce((d & 1).reshape(FOLD, n), axis=0).astype(np.uint8)
-
-if __name__ == "__main__":
-    t = time.perf_counter(); b = bits(1_000_000); dt = time.perf_counter() - t
-    print(f"1,000,000 bits in {dt:.2f} s ({1e6/dt:,.0f} bits/s)")
-    print(f"ones fraction {b.mean():.5f}  (expected 0.5 +- {0.5/1000:.5f})")
-    for lag in (1, 2, 3, 8, 64):
-        print(f"lag-{lag:<3d} correlation {np.corrcoef(b[:-lag], b[lag:])[0,1]:+.5f}  (+- {1/1000:.4f})")
-    runs = 1 + np.count_nonzero(np.diff(b)); print(f"runs {runs:,}  (expected ~{len(b)/2:,.0f} +- {np.sqrt(len(b))/2:,.0f})")
-    by = np.packbits(b); c = np.bincount(by, minlength=256); e = by.size / 256
-    print(f"byte chi-square {((c-e)**2/e).sum():.1f}  (255 degrees of freedom: 95% range ~212-301)")
-
 
 # ---------------------------------------------------------------- memory-hygienic variant (used by maxwells_demon.py)
 def _raw_into(d):
@@ -56,16 +34,25 @@ SUB = 65536               # raw samples per health-tested block; a failing block
 APT_W = 1024              # adaptive proportion window for binary samples
 stats = {"blocks": 0, "retries": 0}
 
-def _cutoffs():
+def cutoffs(h):
+    """SP 800-90B health-test cutoffs for binary samples with min-entropy h per sample, false alarm 2^-ALPHA."""
     from math import comb, ceil
-    rct = 1 + ceil(ALPHA_LOG2 / ASSESSED_H)
-    p = 2.0 ** (-ASSESSED_H); tail = 0.0
-    for c in range(APT_W, -1, -1):                      # smallest c with P[X >= c] <= 2^-20
+    rct = 1 + ceil(ALPHA_LOG2 / h)
+    p = 2.0 ** (-h); tail = 0.0
+    for c in range(APT_W, -1, -1):                      # smallest c with P[X >= c] <= 2^-ALPHA_LOG2
         tail += comb(APT_W, c) * p ** c * (1 - p) ** (APT_W - c)
         if tail > 2.0 ** (-ALPHA_LOG2):
             return rct, c + 1
     return rct, APT_W
-RCT_CUTOFF, APT_CUTOFF = _cutoffs()
+RCT_CUTOFF, APT_CUTOFF = cutoffs(ASSESSED_H)
+CONFIGURED = False        # True once a per-machine calibration has been applied (entropy.check)
+
+def configure(h, fold):
+    """Apply a per-machine calibration: min-entropy per raw bit and the XOR fold that meets the target."""
+    global ASSESSED_H, RCT_CUTOFF, APT_CUTOFF, FOLD, CONFIGURED
+    ASSESSED_H, FOLD = h, fold
+    RCT_CUTOFF, APT_CUTOFF = cutoffs(h)
+    CONFIGURED = True
 
 def _health_secure(d):
     """SP 800-90B repetition count and adaptive proportion tests on the raw LSBs, with cutoffs derived from
@@ -117,3 +104,14 @@ def fill_bits(out):
         np.copyto(out.reshape(-1), head, casting="unsafe")
     finally:
         buf.wipe()
+
+
+if __name__ == "__main__":
+    t = time.perf_counter(); b = bits(1_000_000); dt = time.perf_counter() - t
+    print(f"1,000,000 bits in {dt:.2f} s ({1e6/dt:,.0f} bits/s)")
+    print(f"ones fraction {b.mean():.5f}  (expected 0.5 +- {0.5/1000:.5f})")
+    for lag in (1, 2, 3, 8, 64):
+        print(f"lag-{lag:<3d} correlation {np.corrcoef(b[:-lag], b[lag:])[0,1]:+.5f}  (+- {1/1000:.4f})")
+    runs = 1 + np.count_nonzero(np.diff(b)); print(f"runs {runs:,}  (expected ~{len(b)/2:,.0f} +- {np.sqrt(len(b))/2:,.0f})")
+    by = np.packbits(b); c = np.bincount(by, minlength=256); e = by.size / 256
+    print(f"byte chi-square {((c-e)**2/e).sum():.1f}  (255 degrees of freedom: 95% range ~212-301)")

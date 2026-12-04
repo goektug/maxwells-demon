@@ -130,7 +130,8 @@
   <ul class="links">
     <li><a href="https://github.com/goektug/maxwells-demon">Source code on GitHub</a></li>
     <li><a href="docs/textbook.pdf">Read the textbook (PDF)</a></li>
-    <li><a href="#run">Run it in three commands</a></li>
+    <li><a href="#automaton">The automaton experiment</a></li>
+    <li><a href="#run">Run it</a></li>
   </ul>
 </header>
 
@@ -208,7 +209,7 @@
       <tr><th>Proofs</th><td>confidentiality from decision-LWE with an explicit bound; active attackers reduced to it by one-time tags</td></tr>
       <tr><th>Forging a tag</th><td>at most 2<sup>−138</sup> per attempt, against any computer</td></tr>
       <tr><th>Decryption failure</th><td>at most 2<sup>−62.5</sup> per envelope, and always detected</td></tr>
-      <tr><th>Randomness</th><td>0.834 bits of min-entropy per raw bit (NIST SP 800-90B); 188 of 188 NIST SP 800-22 sub-tests passed</td></tr>
+      <tr><th>Randomness</th><td>measured on each machine by <code>mdemon.py assess</code>; 0.82 to 0.85 bits per raw bit on the test machine, about what a perfect coin scores on the same estimators; δ ≤ 2<sup>−73</sup> per conversation at the calibrated fold; 188 of 188 NIST SP 800-22 sub-tests passed</td></tr>
       <tr><th>Sizes</th><td>public key 196,645 bytes; envelope 7 to 57 kB; public matrix 1.2 MB</td></tr>
       <tr><th>Speed</th><td>one-time key 7 s (physical randomness is slow); sealing 1 to 3 s; opening under 0.25 s</td></tr>
     </tbody>
@@ -221,10 +222,15 @@
 <pre><code>pip install numpy
 python3 example.py              # one conversation; the first run builds the public matrix
 python3 tests/test_attacks.py   # the 21 checks, about 2.5 minutes
+python3 tests/test_tags.py      # tags against an independent implementation
+python3 tests/test_assess.py    # the randomness assessment and its gate
 python3 tests/memscan.py        # look for leftover secrets in memory</code></pre>
   <h3>Between two people</h3>
   <p class="column">Meet once, then exchange two files per message over any channel. The receiver is Maxwell's Demon.</p>
-<pre><code># at the meeting, on the receiver's machine
+<pre><code># on each machine, once: measure the timing noise, store a calibration
+python3 mdemon.py assess --profile ~/maxwell
+
+# at the meeting, on the receiver's machine
 python3 mdemon.py setup --receiver ~/maxwell --sender /media/usb/sender
 
 # receiver: make a one-time key, then wait for the envelope
@@ -236,15 +242,36 @@ python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt 
   <h3>What is in the repository</h3>
   <table>
     <tbody>
-      <tr><td><code>mdemon.py</code></td><td>command-line tool: setup, receive, send, status</td></tr>
+      <tr><td><code>mdemon.py</code></td><td>command-line tool: assess, setup, receive, send, status</td></tr>
       <tr><td><code>maxwells_demon.py</code></td><td>the scheme</td></tr>
       <tr><td><code>securemem.py</code></td><td>locked memory that is wiped after use</td></tr>
       <tr><td><code>jitter.py</code></td><td>physical randomness and its health tests</td></tr>
+      <tr><td><code>entropy.py</code></td><td>per-machine entropy assessment and the gate before every key</td></tr>
       <tr><td><code>tests/</code></td><td>attack suite and memory scan</td></tr>
       <tr><td><code>tools/</code>, <code>experiments/</code>, <code>physics/</code></td><td>security estimates, encoding experiments, and the automaton behind the physics</td></tr>
       <tr><td><code>docs/textbook.pdf</code></td><td>the full textbook</td></tr>
     </tbody>
   </table>
+</section>
+
+<section aria-labelledby="automaton">
+  <h2 id="automaton">The automaton experiment: can it be run backwards?</h2>
+  <p class="column">Could Equation Automata itself carry security? Only if it is hard to run backwards: given the lattice after a step, find any starting lattice that leads to it. A SAT solver plays the attacker on the exact rule, and every answer is verified by running it forwards. The encryption above does not depend on the outcome.</p>
+  <p class="column"><strong>The Frustrated Ising automaton.</strong> In an Ising model, frustration means couplings that cannot all be satisfied at once. In Equation Automata, it means cells that receive both a 1 and a 0 in one step, so only the write order decides them. Lowering the von Neumann gate from 3 to 1 raises this from 14% to 23&ndash;28% of cells. The rule is Ising-inspired, not an Ising model: it has no energy function.</p>
+  <table>
+    <thead><tr><th>Lattice (one step)</th><th>Original rule</th><th>Frustrated Ising</th></tr></thead>
+    <tbody>
+      <tr><td>4 &times; 4 &times; 4</td><td>0.4&ndash;3.6 s</td><td>5&ndash;28 s</td></tr>
+      <tr><td>5 &times; 5 &times; 5</td><td>4&ndash;5 s</td><td>50&ndash;183 s</td></tr>
+      <tr><td>6 &times; 6 &times; 6</td><td>7 s</td><td>over 10 min (3 of 3)</td></tr>
+      <tr><td>150 cells (5 &times; 5 &times; 6) / 180 cells (5 &times; 6 &times; 6)</td><td>&ndash;</td><td>3.4 min / 4.9 min (medians)</td></tr>
+      <tr><td>10 &times; 10 &times; 10</td><td>2&ndash;7 min (4 of 4 solved)</td><td>over 40 min (first run)</td></tr>
+      <tr><td>2D 100 &times; 100, the original size, 2 steps</td><td>median 203 s; 1 of 3 unsolved after 10 min</td><td>&ndash;</td></tr>
+    </tbody>
+  </table>
+  <p class="column"><strong>Pre-registered tests.</strong> For the original rule, a decision rule fixed before running said "not exponential" if 3 of 4 runs at 10&sup3; were solved within 40 minutes: all 4 were. For the Frustrated Ising automaton, a test at intermediate sizes (150 and 180 cells) is running now, with its rule fixed in advance. <span id="frustration-verdict">Its verdict, fixed in advance: <strong>favours polynomial</strong>. Between 150 and 180 cells the time grew by 1.4&times;, where exponential growth predicted 3.7&times;. Frustration makes the automaton 10 to 50 times harder, but not exponentially harder, so it carries no security in the scheme.</span></p>
+  <p class="column"><strong>A significant jump at 100 &times; 100.</strong> In 2D, running 2 steps backwards took about 5 s at 32 &times; 32 but a median of 203 s at 100 &times; 100, and one instance in three resisted 10 minutes. The author attributes this to neighbourhood interactions and frustration, which take full effect only on large lattices: conflict clusters grow up to about 80 &times; 80 to 100 &times; 100 and then level off. The median still grows polynomially; whether the hard instances become more common at larger sizes is open.</p>
+  <p class="column"><strong>Open challenge.</strong> Three target lattices whose starting lattices came from physical noise and were discarded (<code>experiments/ea_challenge.json</code>). Any starting lattice that reproduces one counts.</p>
 </section>
 
 <section aria-labelledby="limits">
@@ -254,7 +281,7 @@ python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt 
     <li>Independently costed. Both lattice attacks were estimated with our own script, not the community estimator.</li>
     <li>Free of meetings. Trust rests on a secret shared in person, used up at 96 bytes per conversation.</li>
     <li>Immune to nuisance. An attacker can make a key expire by sending 8 junk envelopes.</li>
-    <li>Portable as is. The randomness must be re-assessed on every machine, and its bound assumes independent raw bits.</li>
+    <li>Impossible to fool. Every machine is assessed and re-checked before each key, but the bound assumes independent raw bits, and no test can catch a deterministic source that looks random.</li>
     <li>Hardened at the machine level. Python cannot promise constant time or wipe every short-lived value.</li>
     <li>Small. Keys are about 150 times larger than those of the ML-KEM standard.</li>
   </ul>
