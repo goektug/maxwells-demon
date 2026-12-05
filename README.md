@@ -104,4 +104,6 @@ maxwells-demon/
 └── docs/           textbook, usage, escalation, experiments, randomness, changelog, acknowledgements
 ```
 
+**Equation Automata:** [2D](https://github.com/goektug/Equation-Automata) · [3D](https://github.com/goektug/Equation-Automata-3D) · [paper](https://arxiv.org/abs/2607.23167)
+
 Göktuğ İslamoğlu. Built with Claude Opus 5.5 (Anthropic), reviewed by Mistral AI's Le Chat ([acknowledgements](docs/ACKNOWLEDGEMENTS.md), [changelog](docs/CHANGELOG.md)).
