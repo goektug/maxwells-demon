@@ -34,4 +34,4 @@ The receiver plays Maxwell's Demon. It holds a small secret that lets it sort no
 
 > **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security proofs (textbook, Section 7) have not been checked by anyone else. Do not protect real data with it.
 
-Full textbook: [`docs/textbook.pdf`](docs/textbook.pdf).
+Full textbook: [`docs/textbook.pdf`](textbook.pdf).
