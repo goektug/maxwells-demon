@@ -363,7 +363,8 @@ function eaStep(c, L, Q, out, g0, g1) {
       <tr><td>2D 100 &times; 100, the original size, 2 steps</td><td>median 203 s; 1 of 3 unsolved after 10 min</td><td>&ndash;</td></tr>
     </tbody>
   </table>
-  <p class="column"><strong>Pre-registered tests.</strong> For the original rule, a decision rule fixed before running said "not exponential" if 3 of 4 runs at 10&sup3; were solved within 40 minutes: all 4 were. For the Frustrated Ising automaton, a test at intermediate sizes (150 and 180 cells) is running now, with its rule fixed in advance. <span id="frustration-verdict">Its verdict, fixed in advance: <strong>favours polynomial</strong>. Between 150 and 180 cells the time grew by 1.4&times;, where exponential growth predicted 3.7&times;. Frustration makes the automaton 10 to 50 times harder, but not exponentially harder, so it carries no security in the scheme.</span></p>
+  <p class="column"><strong>Pre-registered tests.</strong> Every verdict here was fixed before its runs. The original rule is <strong>not exponential</strong>: the rule said so if 3 of 4 runs at 10&sup3; were solved within 40 minutes, and all 4 were. The Frustrated Ising automaton is 10 to 50 times harder, but <strong>still polynomial within a fixed dimension</strong>: between 150 and 180 cells its time grew 1.4&times;, where exponential growth predicted 3.7&times;.</p>
+  <p class="column"><strong>Escalation: adding dimensions.</strong> Within one dimension the cost grows polynomially, so the defender changes the dimension instead. When an attack is detected, the automaton is rebuilt in one more dimension, with the coupling set by K<sub>d</sub> = 4/(9(d&minus;1)): 2D &rarr; 3D &rarr; 4D &rarr; 5D &rarr; &hellip; until the attacker is exhausted. Against one instance per dimension, a SAT solver cracked 2D instantly and 3D in 8 seconds; 4D is <strong>unsolved after 40 million conflicts</strong> and 5D <strong>after 80 million</strong>, and both runs are still going. Consistent with exponential attack cost, not yet proven. The automaton carries no security in the scheme itself.</p>
   <p class="column"><strong>A significant jump at 100 &times; 100.</strong> In 2D, running 2 steps backwards took about 5 s at 32 &times; 32 but a median of 203 s at 100 &times; 100, and one instance in three resisted 10 minutes. The author attributes this to neighbourhood interactions and frustration, which take full effect only on large lattices: conflict clusters grow up to about 80 &times; 80 to 100 &times; 100 and then level off. The median still grows polynomially; whether the hard instances become more common at larger sizes is open.</p>
   <p class="column"><strong>Open challenge.</strong> Three target lattices whose starting lattices came from physical noise and were discarded (<code>experiments/ea_challenge.json</code>). Any starting lattice that reproduces one counts.</p>
 </section>
@@ -377,7 +378,7 @@ function eaStep(c, L, Q, out, g0, g1) {
     <li>Immune to nuisance. An attacker can make a key expire by sending 8 junk envelopes.</li>
     <li>Impossible to fool. Every machine is assessed and re-checked before each key, but the bound assumes independent raw bits, and no test can catch a deterministic source that looks random.</li>
     <li>Hardened at the machine level. Python cannot promise constant time or wipe every short-lived value.</li>
-    <li>Small. Keys are about 150 times larger than those of the ML-KEM standard.</li>
+    <li>Small. Keys are about 125 times larger than those of the ML-KEM standard.</li>
   </ul>
 </section>
 </main>

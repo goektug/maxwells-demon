@@ -42,15 +42,37 @@ Consistent with exponential attack cost, **not yet proven**: one solver, one ins
 
 ## How to use it
 
+### Encrypt a message with Maxwell's Demon
+
+Try it on one machine first:
+
 ```bash
 pip install numpy
-python3 example.py                 # one complete encrypted conversation on one machine
+python3 example.py                 # one complete encrypted conversation
 python3 tests/test_attacks.py      # 21 attack, robustness and memory checks
 ```
 
-Between two people: `python3 mdemon.py assess` on each machine, meet once in person for `setup`, then exchange key and envelope files with `receive` and `send`. Step by step, with the safety rules: **[docs/USAGE.md](docs/USAGE.md)**.
+Between two people, the receiver (Maxwell) and the sender:
 
-Run the escalation yourself (needs `pip install python-sat`; resumes if interrupted):
+```bash
+# 0. once on each machine: measure its randomness
+python3 mdemon.py assess --profile ~/maxwell
+
+# 1. once, together in person: create the shared secret (the sender takes their folder home)
+python3 mdemon.py setup --receiver ~/maxwell --sender /media/usb/sender --conversations 1000
+
+# 2. per message: the receiver makes a one-time key and sends key.bin
+python3 mdemon.py receive --profile ~/maxwell --key-out key.bin --envelope-in envelope.bin --out message.txt
+
+#    the sender seals the message and sends envelope.bin back; the receiver's command opens it
+python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt --envelope-out envelope.bin
+```
+
+Key and envelope files can travel over any channel. The profile folders never do. Every step, with the safety rules: **[docs/USAGE.md](docs/USAGE.md)**.
+
+### Run the escalation experiment
+
+Needs `pip install python-sat`. It saves every checkpoint and resumes if interrupted:
 
 ```bash
 python3 experiments/escalation/escalation.py run results
