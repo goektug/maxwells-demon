@@ -40,6 +40,8 @@ The defender runs the automaton forwards, which is cheap. An attacker has to run
 
 **2D → 3D → 4D → 5D → … until the attacker is exhausted.**
 
+![The automaton escalating from 2D to 5D: a SAT solver cracks 2D and 3D, while 4D and 5D stay unsolved after 80 million conflicts](docs/escalation.png)
+
 Each added dimension raises the ceiling on what an attack can cost toward fully exponential, while the defender's step stays fast (0.5 ms at 4⁵). A SAT solver against one instance per dimension, side 4:
 
 | Dimension | Cells | Attacker |
