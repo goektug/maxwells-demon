@@ -23,7 +23,7 @@ from jitter import fill_bits
 harden_process()
 
 Q, N, ELL, ETA = 3329, 768, 128, 2
-MAGIC_K, MAGIC_E, VERSION = b"DBK3", b"DBE3", 3
+MAGIC_K, MAGIC_E, VERSION = b"DBK4", b"DBE4", 4     # version 4: 12-bit packed numbers (3 bytes per 2 values)
 MAX_BLOCKS, MAX_FAIL, KEY_TTL = 32, 8, 3600.0
 LANE_KEY = 48                                            # bytes of key per authenticator (3 lanes x (k, s))
 TAG = 24                                                 # bytes per authenticator tag
@@ -224,6 +224,21 @@ def make_preshared(path, conversations):
         os.write(fd, memoryview(sb.mm)[:size]); os.fsync(fd); os.close(fd)
 
 # ---------------------------------------------------------------- wire formats
+def pack12(values):
+    """Public numbers in 0..Q-1 (Q < 4096), an even count, packed into 12 bits each: 3 bytes per pair. Lossless."""
+    v = np.asarray(values, dtype=np.int64).reshape(-1, 2)
+    a, b = v[:, 0], v[:, 1]
+    out = np.empty((v.shape[0], 3), dtype=np.uint8)
+    out[:, 0] = a & 0xFF; out[:, 1] = (a >> 8) | ((b & 0xF) << 4); out[:, 2] = b >> 4
+    return out.tobytes()
+
+def unpack12(wire, count, offset):
+    """Inverse of pack12: `count` numbers (even) starting at byte `offset`."""
+    t = np.frombuffer(wire, dtype=np.uint8, count=3 * count // 2, offset=offset).reshape(-1, 3).astype(np.int64)
+    out = np.empty((t.shape[0], 2), dtype=np.int64)
+    out[:, 0] = t[:, 0] | ((t[:, 1] & 0xF) << 8); out[:, 1] = (t[:, 1] >> 4) | (t[:, 2] << 4)
+    return out.reshape(-1)
+
 def _key_header(j):
     return MAGIC_K + struct.pack("<BQ", VERSION, j)
 
@@ -231,11 +246,11 @@ def _env_header(j, nb, paylen):
     return MAGIC_E + struct.pack("<BQHI", VERSION, j, nb, paylen)
 
 def parse_key(wire):
-    hl = len(_key_header(0)); want = hl + 2 * ELL * N + TAG
+    hl = len(_key_header(0)); want = hl + 3 * ELL * N // 2 + TAG
     if not isinstance(wire, (bytes, bytearray)) or len(wire) != want or wire[:4] != MAGIC_K or wire[4] != VERSION:
         raise Rejected("malformed public key")
     j = struct.unpack("<Q", wire[5:13])[0]
-    Bt = np.frombuffer(wire, dtype="<u2", count=ELL * N, offset=hl).reshape(ELL, N).astype(np.int64)
+    Bt = unpack12(wire, ELL * N, hl).reshape(ELL, N)
     if Bt.max() >= Q:
         raise Rejected("malformed public key")
     return j, Bt, np.frombuffer(wire, dtype=np.uint8, count=TAG, offset=want - TAG), np.frombuffer(wire, dtype=np.uint8, count=want - TAG)
@@ -247,10 +262,10 @@ def parse_envelope(wire):
     j, nb, paylen = struct.unpack("<QHI", wire[5:hl])
     if not (1 <= nb <= MAX_BLOCKS) or paylen + TAG + LANE_KEY > 32 * nb or paylen + TAG + LANE_KEY <= 32 * (nb - 1):
         raise Rejected("malformed envelope")
-    body = 2 * nb * (N + ELL)
+    body = 3 * nb * (N + ELL) // 2
     if len(wire) != hl + body + paylen + TAG + TAG:
         raise Rejected("malformed envelope")
-    arr = np.frombuffer(wire, dtype="<u2", count=nb * (N + ELL), offset=hl).reshape(nb, N + ELL).astype(np.int64)
+    arr = unpack12(wire, nb * (N + ELL), hl).reshape(nb, N + ELL)
     if arr.max() >= Q:
         raise Rejected("malformed envelope")
     payload = np.frombuffer(wire, dtype=np.uint8, count=paylen + TAG, offset=hl + body)
@@ -310,7 +325,7 @@ class MaxwellsDemon:
         finally:
             self.erasures.append(ebuf.wipe())
         self.keys[j] = {"St": St, "buf": buf, "fails": 0, "t": time.monotonic()}
-        body = _key_header(j) + Bt.astype("<u2").tobytes()
+        body = _key_header(j) + pack12(Bt)
         tag = np.zeros(TAG, dtype=np.uint8)
         authenticate(self.psk.chunk(j, 0), np.frombuffer(body, dtype=np.uint8), tag)
         return body + tag.tobytes()
@@ -399,7 +414,7 @@ class Sender:
         finally:
             for x in (bk, be, br, b1, b2, bcn):
                 x.wipe()
-        body = (_env_header(j, nb, paylen) + np.concatenate([us, vs], 1).astype("<u2").tobytes()
+        body = (_env_header(j, nb, paylen) + pack12(np.concatenate([us, vs], 1))
                 + payload.tobytes())
         tag = np.zeros(TAG, dtype=np.uint8)
         authenticate(self.psk.chunk(j, 1), np.frombuffer(body, dtype=np.uint8), tag)
