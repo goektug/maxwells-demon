@@ -1,0 +1,14 @@
+solver,dims,cells,run,status,conflicts,seconds,verified
+cadical153,4x4x4,64,0,found,140513,33.7,1
+cadical153,4x4x4,64,1,found,136553,26.8,1
+cadical153,4x4x4,64,2,found,139381,30.5,1
+cadical153,4x4x4,64,3,found,143661,31.2,1
+cadical153,4x4x4,64,4,found,14780,3.8,1
+cadical153,4x5x5,100,0,found,33906,8.4,1
+cadical153,4x5x5,100,1,found,137498,31.9,1
+cadical153,4x5x5,100,2,found,200943,51.1,1
+cadical153,4x5x5,100,3,found,137593,35.0,1
+cadical153,4x5x5,100,4,found,992612,278.5,1
+cadical153,5x5x6,150,0,censored,1000000,318.0,0
+cadical153,5x5x6,150,1,censored,1000001,317.4,0
+cadical153,5x5x6,150,2,censored,1000000,345.1,0

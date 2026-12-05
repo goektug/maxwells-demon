@@ -1,0 +1,8 @@
+solver,dims,cells,run,status,conflicts,seconds,verified
+cadical153,5x5x6,150,3,censored,1000001,292.7,0
+cadical153,5x5x6,150,4,censored,1000000,310.7,0
+cadical153,6x6x6,216,0,censored,1000000,344.2,0
+cadical153,6x6x6,216,1,censored,1000000,338.7,0
+cadical153,6x6x6,216,2,found,879966,313.4,1
+cadical153,6x6x6,216,3,censored,1000002,341.4,0
+cadical153,6x6x6,216,4,censored,1000002,336.7,0
