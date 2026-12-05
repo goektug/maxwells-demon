@@ -18,7 +18,7 @@ Public-key encryption written from scratch in Python: plain **LWE** at Kyber-768
 | **Physics** | Each symbol sits on a 2D Ising critical point | A frustrated Ising automaton whose coupling comes from K_d |
 | **Run it** | `mdemon.py` (assess, setup, receive, send) | `experiments/escalation/escalation.py` |
 
-You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption already **detects attacks** (after 8 rejected envelopes it erases the key). That signal is where escalation would plug in, once the automaton has a proven role. It would need a trapdoor or some other way to protect the message, and a hardness result behind it.
+You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption already **detects attacks** (after 8 rejected envelopes it erases the key). That signal is where escalation would plug in, once the automaton has a proven role. How that could work, and what it would take: **[docs/ESCALATION.md](docs/ESCALATION.md)**.
 
 ## The frustrated Ising model
 
@@ -101,7 +101,7 @@ maxwells-demon/
 ├── tools/          security estimates, lattice attacks on small instances
 ├── experiments/    Equation Automata: escalation runner, inversion attacks, pre-registered tests
 ├── physics/        the Equation Automata port and the physics experiments
-└── docs/           textbook, usage, experiments, randomness, changelog, acknowledgements
+└── docs/           textbook, usage, escalation, experiments, randomness, changelog, acknowledgements
 ```
 
 Göktuğ İslamoğlu. Built with Claude Opus 5.5 (Anthropic), reviewed by Mistral AI's Le Chat ([acknowledgements](docs/ACKNOWLEDGEMENTS.md), [changelog](docs/CHANGELOG.md)).
