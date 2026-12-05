@@ -46,8 +46,8 @@ Each added dimension raises the ceiling on what an attack can cost toward fully 
 | :--- | :--- | :--- |
 | 2D | 16 | cracked in 37 conflicts, instantly |
 | 3D | 64 | cracked in 138,105 conflicts, 8 seconds |
-| 4D | 256 | **unsolved** after 40 M conflicts (still running) |
-| 5D | 1,024 | **unsolved** after 80 M conflicts (still running) |
+| 4D | 256 | **unsolved** after 80 M conflicts (run stopped there) |
+| 5D | 1,024 | **unsolved** after 80 M conflicts (run stopped there) |
 
 Consistent with exponential attack cost, **not yet proven**: one solver, one instance per size, and unsolved runs give only lower bounds. The automaton carries no security in the encryption itself. Details and limits: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
