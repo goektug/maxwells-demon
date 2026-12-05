@@ -9,6 +9,17 @@ Public-key encryption written from scratch in Python: plain **LWE** at Kyber-768
 
 ---
 
+## Two parts, one repository
+
+| | **Maxwell's Demon** (the encryption) | **Escalation** (the experiment) |
+| :--- | :--- | :--- |
+| **What it is** | A finished tool: encrypt a message to someone you met once | A research lab: can the author's cellular automaton make attacks exhaust themselves? |
+| **Security** | Rests on LWE and the one-time tags alone, with written proofs | **None yet.** It is a measured hypothesis, not part of the encryption |
+| **Physics** | Each symbol sits on a 2D Ising critical point | A frustrated Ising automaton whose coupling comes from K_d |
+| **Run it** | `mdemon.py` (assess, setup, receive, send) | `experiments/escalation/escalation.py` |
+
+You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption already **detects attacks** (after 8 rejected envelopes it erases the key). That signal is where escalation would plug in, once the automaton has a proven role. It would need a trapdoor or some other way to protect the message, and a hardness result behind it.
+
 ## The frustrated Ising model
 
 The **Ising model** is a grid of cells, each either up or down. Every cell prefers to agree with its neighbours, and a *coupling* sets how strongly. Below a critical coupling the grid is disordered; above it, order appears.
