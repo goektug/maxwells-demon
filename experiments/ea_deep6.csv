@@ -1,0 +1,4 @@
+T,run,status,seconds,conflicts,decisions,differs,pasts,verified
+1,0,found,8.9,34444,70535,0.281,200,1
+1,1,found,33.0,141726,316264,0.172,200,1
+1,2,found,3.0,5954,13615,0.297,200,1

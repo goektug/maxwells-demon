@@ -1,0 +1,2 @@
+L,cells,run,status,seconds,conflicts,decisions,propagations,differs,verified
+128,16384,0,found,375.8,948987,3819275,254086665,0.3870,1

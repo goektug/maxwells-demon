@@ -1,0 +1,28 @@
+
+[conflicts] medians: 48^2: 1.322e+05, 64^2: 1.478e+05, 80^2: 5.381e+05, 100^2: 7.188e+05, 128^2: 2.113e+06, 160^2: 2.592e+06
+  polynomial fit k = 1.32; exponential fit b = 0.000353 per cell
+  local slope 48^2 -> 64^2: 0.19
+  local slope 64^2 -> 80^2: 2.90
+  local slope 80^2 -> 100^2: 0.65
+  local slope 100^2 -> 128^2: 2.18
+  local slope 128^2 -> 160^2: 0.46
+  128^2: median 2.113e+06; polynomial predicts 1.442e+06, exponential predicts e^16.6; line 4.767e+06 -> polynomial side
+  160^2: median 2.592e+06; polynomial predicts 2.597e+06, exponential predicts e^19.8; line 3.252e+07 -> polynomial side
+  VERDICT (conflicts): NO LATE BLOOM (polynomial continues)
+
+[seconds] medians: 48^2: 18.4, 64^2: 32.5, 80^2: 84.7, 100^2: 164.4, 128^2: 471.4, 160^2: 937.5
+  polynomial fit k = 1.47; exponential fit b = 0.000375 per cell
+  local slope 48^2 -> 64^2: 0.99
+  local slope 64^2 -> 80^2: 2.15
+  local slope 80^2 -> 100^2: 1.49
+  local slope 100^2 -> 128^2: 2.13
+  local slope 128^2 -> 160^2: 1.54
+  128^2: median 471.4; polynomial predicts 302.7, exponential predicts e^8.2; line 1025 -> polynomial side
+  160^2: median 937.5; polynomial predicts 583.5, exponential predicts e^11.6; line 8001 -> polynomial side
+  VERDICT (seconds): NO LATE BLOOM (polynomial continues)
+differs from planted lattice at 48^2: 0.383
+differs from planted lattice at 64^2: 0.389
+differs from planted lattice at 80^2: 0.387
+differs from planted lattice at 100^2: 0.386
+differs from planted lattice at 128^2: 0.390
+differs from planted lattice at 160^2: 0.379
