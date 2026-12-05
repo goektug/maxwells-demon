@@ -180,16 +180,16 @@ The author's core idea: when an attack is detected, escalate the automaton from 
 | 4⁴ | ≥ 10 M (unsolved) | ≥ 10 M (unsolved) | stopped |
 | 4⁵ | ≥ 10 M (unsolved) | stopped | not started |
 
-**Pilot on the author's computer** (one run per dimension, run 0; `escalation.py` from the Colab notebook, budgets climbing 10 → 20 → 40 → 80 → 160 → 320 M conflicts with checkpoints). Still running; results so far, from the run's log:
+**Pilot on the author's computer** (one run per dimension, run 0; `escalation.py` from the Colab notebook, budgets climbing 10 → 20 → 40 → 80 → 160 → 320 M conflicts with checkpoints). Stopped by the author on 2026-12-05 at 20:01, after both 4⁴ and 4⁵ had passed 80 M conflicts unsolved. Results, from the run's log:
 
 | Lattice | Result | Time |
 | --- | --- | --- |
 | 4² | found at 37 conflicts | 0 s |
 | 4³ | found at 138,105 conflicts | 8 s |
-| 4⁴ | unsolved at 10 M, 20 M, 40 M conflicts | 0.7 h, 1.7 h, 5.7 h |
+| 4⁴ | unsolved at 10 M, 20 M, 40 M, 80 M conflicts | 0.7 h, 1.7 h, 5.7 h, 15.7 h |
 | 4⁵ | unsolved at 10 M, 20 M, 40 M, 80 M conflicts | 0.8 h, 1.8 h, 5.2 h, 13.3 h |
 
-The time per doubling of conflicts grew from ×2.3 to ×2.9 and then eased to ×2.6 (4⁵), as the solver's learned clauses accumulate. Pilot lean (rule of test 10, one run): f_23 = 311; f_34 ≥ 24 and rising with each checkpoint; undecided.
+The time per doubling of conflicts grew from ×2.3 to ×2.9 and then eased to ×2.6 (4⁵); for 4⁴ it went ×2.5, ×3.2, ×2.8. Pilot lean (rule of test 10, one run): f_23 = 311; f_34 ≥ 48 (the bar is 311); f_45 has no meaning, since 4⁴ and 4⁵ both stopped at the same 80 M lower bound. **Pilot verdict: undecided.** Reaching the bar at 4⁴ would take about 515 M conflicts, and the full test needs runs 1 and 2 as well.
 
 | | |
 | --- | --- |
