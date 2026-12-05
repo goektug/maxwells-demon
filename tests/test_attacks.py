@@ -39,7 +39,7 @@ print("active attacks")
 jj, kw = conv(); answered = 0
 for i in range(1024):                                      # the version-1 attack, now with well-formed junk
     u = np.zeros(d.N, dtype=np.int64); u[i % d.N] = d.Q // 5
-    body = d._env_header(jj, 3, 1) + np.concatenate([np.tile(u, (3, 1)), np.zeros((3, d.ELL), int)], 1).astype("<u2").tobytes() + bytes(1 + d.TAG)
+    body = d._env_header(jj, 3, 1) + d.pack12(np.concatenate([np.tile(u, (3, 1)), np.zeros((3, d.ELL), int)], 1)) + bytes(1 + d.TAG)
     answered += maxwell.open(body + os.urandom(d.TAG))[0]
 report("chosen-ciphertext key recovery (1,024 crafted envelopes)", answered == 0 and jj not in maxwell.keys,
        f"{answered} decrypted; key erased after {d.MAX_FAIL} rejected envelopes")
@@ -49,9 +49,14 @@ for _ in range(3): maxwell.open(env[:-1] + bytes([env[-1] ^ 1]))
 report("junk no longer burns the key (3 bad envelopes, then the genuine one)", opened_ok(maxwell.open(env), text))
 
 hl = len(d._env_header(0, 0, 0))
+def edit_number(e, idx, delta):
+    """Change one packed lattice number of an envelope (version 4: 12 bits each), keeping it in 0..q-1."""
+    nb = int.from_bytes(e[13:15], "little"); count = nb * (d.N + d.ELL)
+    arr = d.unpack12(e, count, hl).copy(); arr[idx] = (arr[idx] + delta) % d.Q
+    return e[:hl] + d.pack12(arr) + e[hl + 3 * count // 2:]
 mutations = {
-    "flip a message symbol (v + q/4)": lambda e: e[:hl + 2 * d.N] + (((int.from_bytes(e[hl + 2 * d.N:hl + 2 * d.N + 2], "little") + d.Q // 4) % d.Q).to_bytes(2, "little")) + e[hl + 2 * d.N + 2:],
-    "change u": lambda e: e[:hl] + (((int.from_bytes(e[hl:hl + 2], "little") + 1) % d.Q).to_bytes(2, "little")) + e[hl + 2:],
+    "flip a message symbol (v + q/4)": lambda e: edit_number(e, d.N, d.Q // 4),      # first v of block 0
+    "change u": lambda e: edit_number(e, 0, 1),
     "flip a payload bit": lambda e: e[:-2 * d.TAG - 1] + bytes([e[-2 * d.TAG - 1] ^ 1]) + e[-2 * d.TAG:],
     "flip a bit of the hidden inner tag": lambda e: e[:-d.TAG - 1] + bytes([e[-d.TAG - 1] ^ 1]) + e[-d.TAG:],
     "alter the outer tag": lambda e: e[:-1] + bytes([e[-1] ^ 1]),
@@ -66,7 +71,7 @@ report("replay a delivered envelope", not maxwell.open(env)[0])
 
 jj, kw = conv(); kw_mitm = kw
 St_att, bs = secure_array(np.int64, (d.ELL, d.N)); d.small_into(St_att)
-fake = kw[:13] + ((St_att @ A.T) % d.Q).astype("<u2").tobytes() + kw[-d.TAG:]; bs.wipe()
+fake = kw[:13] + d.pack12((St_att @ A.T) % d.Q) + kw[-d.TAG:]; bs.wipe()
 m, b = secret_message(text)
 try: sender.seal(fake, m); swapped = True
 except d.Rejected: swapped = False
