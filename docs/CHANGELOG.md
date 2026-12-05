@@ -1,0 +1,38 @@
+# Changelog
+
+### 2026-12-05 (v4): smaller keys and envelopes, lossless
+
+- **12-bit packing.** Every number in a public key or an envelope is below q = 3329, so it now takes 12 bits instead of 16 (3 bytes per pair). Public key **196,645 → 147,493 bytes** (−25%); envelopes **5.4–58 kB → 4.1–44 kB**. Security, proofs and the decryption-failure bound are unchanged: the packing is lossless and the tags cover the packed bytes. The wire format is now version 4 (`DBK4`, `DBE4`); version-3 keys and envelopes are refused. The public matrix file is unchanged.
+- **Tests:** the tamper tests now edit packed numbers (a check that each edit still parses and changes exactly one number); with them, 3 of 3 runs pass 21/21, and the tag, assessment and memory tests pass. Before that correction, 1 of 7 runs showed 20/21; its failing check was not captured and did not recur in the next 9 runs.
+- **Equation Automata:** pre-registered tests 5–10 ([EXPERIMENTS.md](EXPERIMENTS.md)), a compact encoder that fits 4^5 in 0.7 GB (`experiments/ea_compact.py`), a fast forward step for the defender (`experiments/ea_forward.py`), and the escalation runner with a Colab notebook.
+
+### 2026-12-04 (v3.1): per-machine randomness assessment and a tag cross-check
+
+Prompted by Mistral's second review (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)). The scheme and its wire format are unchanged (version 3).
+
+- **`mdemon.py assess`** measures each machine's timing noise once and stores a calibration in the profile. It uses seven of the ten SP 800-90B estimators, written from the standard in `entropy.py`; on identical data they match NIST's own tool (collision 0.836918 vs 0.836919, compression 0.846120 vs 0.846124, the rest within 0.0001). From the result it derives the health-test cutoffs and the smallest XOR fold that reaches δ ≤ 2^-64 per conversation, and prints the bound and the margin for every fold.
+- **A gate before every secret.** `setup`, `receive` and `send` refuse to run without a calibration made on this machine. Each time, they recompute the cutoffs and fold from the stored min-entropy (stored cutoffs are never trusted) and re-measure the source (up to 3 tries). If it has degraded, they refuse. The continuous health tests still run on every block and stop the generator if it fails.
+- **The calibrated fold on the test machine is 32** (it was 16): δ ≤ 2^-73 per conversation instead of 2^-29.6. One-time keys take about twice as long to make.
+- **Finding: the assessment is capped by the estimators, not the source.** NIST's tool scores a perfect coin at about 0.85 bits per bit (0.847 on a million fair bits), and our jitter scores 0.82–0.85. So the δ bound is pessimistic by construction.
+- **`tests/test_tags.py`** checks the tags against an independent plain-Python implementation: 2,030 random inputs up to 196 kB, 528 extreme keys and data, 16,288 single-bit forgeries, and the exact best forger on a small prime (it never beats (L + 1)/p). Two planted arithmetic bugs are caught; random inputs alone miss the first.
+- **`tests/test_assess.py`** checks the estimators on sources with known entropy. It also checks that the gate refuses stuck, biased, correlated and periodic sources, a calibration from another machine, and an entropy below the floor. Finally, it demonstrates the blind spot: a deterministic source that looks random passes everything.
+- **Fix:** the public matrix A is now generated in chunks through the same calibrated health tests. Before, it used a cruder test, and at fold 32 it ran out of memory.
+- **How to verify:** a one-command check with the community lattice estimator, for reviewers (see *How to verify* in the [README](../README.md#how-to-verify)).
+- **Pre-registered exponential test, current rule** (`experiments/ea_decide.py`, rule fixed before the runs). All 4 runs at 10³ were solved in 2–7 min and all 4 at 9³ in 1.6–5.5 min: **not exponential**. A slab-by-slab patch attack (`experiments/ea_patch.py`) solved 8³ in 42 s, 9³ in 97 s and 10³ in 557 s.
+- **Frustrated Ising automaton** (`experiments/ea_frustration.py`, `experiments/ea_frustrated_decide.py`). In an Ising model, frustration means bonds that cannot all be satisfied at once; in Equation Automata it means cells that receive both a 0 and a 1 in one step, so the write order decides them. The von Neumann gate H controls it: at H = 1, 23–28% of cells are decided by write order, against 14% for the original. The frustrated rule (B = 12, H = 1) resists the solver far longer at every size, and its own pre-registered test is reported below. Its pre-registered intermediate-size test **favours polynomial**: 10 to 50 times harder than the original, but not exponential. A fourth pre-registered test at p = sigmoid(1/√2), the fully anisotropic 2D regime with 45% conflicted cells, is also polynomial (median 186 s at 100²). Across both 2D densities, the local growth exponent rises with lattice size, from about 1.0–1.2 to about 1.6–1.75; whether that continues is open.
+- **Pre-registered test 5: no late bloom** (`experiments/ea_bloom.py`, no time limit, 48² to 160²). At 160², the median of 2.59 M conflicts matches the polynomial prediction of 2.60 M, against 32.5 M for the dividing line. All 18 instances were solved. The cost rises in steps, and part of the rise in seconds comes from memory and cache effects, not from the model.
+- **Experiment: running Equation Automata backwards** (`experiments/ea_inversion.py`). 2D is not one-way: a SAT solver inverts 32 × 32 lattices in seconds, and every lattice falls into a short cycle. 3D and 4D slow the solver by large factors; in 3D the cost turns steep beyond 7³, but full-size lattices (100² to 100⁴) could not be attacked here and are listed as an open problem. Hardness tracks density near 0.5, not the first-order points. Includes an open challenge. See [EXPERIMENTS.md](EXPERIMENTS.md).
+
+### 2026-12-04: security proofs and a randomness threat model
+
+Prompted by an outside review from Mistral's Le Chat assistant (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)). No change to the scheme or its wire format (still version 3).
+
+- **Proofs (textbook, Section 7).** Theorem 1: confidentiality from decision-LWE, with the explicit bound Adv ≤ 128·ε(n, n) + n_b·ε(n, n + 128) + 2δ. Lemma: the exact forgery bound of the one-time tags, including how their 61-bit keys are read. Theorem 2: an attacker who controls the network gains only the tag-forgery odds on top. Insiders and composable models are listed as open.
+- **Dual attack estimated** (`tools/params.py`). It is slightly cheaper than the primal attack, so the estimate drops from 2^182 / 2^165 to **2^180 classical, 2^163.5 quantum**.
+- **Randomness threat model (textbook, Section 5.5).** Under independent raw bits, δ ≤ 2^-29.6 per conversation with the current 16-fold XOR, or 2^-78 with a 32-fold XOR. The section covers which attackers the health tests catch and which they don't: a bias down to about 0.68 bits per sample goes unnoticed.
+- **Textbook PDF** rebuilt with typeset formulas; the previous export showed raw LaTeX.
+- README and website updated to match.
+
+### First public release
+
+The scheme (wire format version 3), command-line tool, attack suite, memory scan, textbook and project page.
