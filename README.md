@@ -9,6 +9,14 @@ Public-key encryption written from scratch in Python: plain **LWE** at Kyber-768
 
 ---
 
+## Why "Maxwell's Demon"
+
+In 1867 James Clerk Maxwell imagined a tiny being, now known as Maxwell's demon, guarding a door between two chambers of gas. It lets fast molecules through one way and slow ones the other, sorting disorder into order. It seems to break the second law of thermodynamics, but it can only do so because it *knows* something about every molecule.
+
+Here the receiver plays Maxwell's demon. To everyone else, ciphertext values are spread evenly around the circle, pure disorder. The receiver holds the secret key, and with it every value settles onto one of four Ising critical points. The only difference is information.
+
+The paradox was resolved when Landauer and Bennett showed that Maxwell's demon has to erase its memory, and erasing has a cost. Maxwell's Demon, the software, forgets too: after each message it wipes the one-time key, and that key never answers again. And Maxwell's demon guards a door, which is where escalation would stand: letting honest senders through and making attackers pay.
+
 ## Two parts, one repository
 
 | | **Maxwell's Demon** (the encryption) | **Escalation** (the experiment) |
