@@ -46,9 +46,9 @@ In 3D this gives 2/9 ≈ 0.2222, within 0.3% of the simulated value (≈ 0.2217)
 
 ## Escalation
 
-The defender runs the automaton forwards, which is cheap. An attacker has to run it **backwards**: find a lattice that leads to the one they see. When an attack is detected, the defender rebuilds the automaton in one more dimension, with K_d setting the new coupling:
+The defender runs the automaton forwards, which is cheap. An attacker has to run it **backwards**: find a lattice that leads to the one they see. When an attack is detected, the defender rebuilds the automaton in one more dimension, with K_d setting the new coupling.
 
-**2D → 3D → 4D → 5D → … until the attacker is exhausted.**
+### Overwhelming Attackers
 
 ![The automaton escalating from 2D to 5D: a SAT solver cracks 2D and 3D, while 4D and 5D stay unsolved after 80 million conflicts](docs/escalation.png)
 
