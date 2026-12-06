@@ -17,6 +17,8 @@ Here the receiver plays Maxwell's demon. To everyone else, ciphertext values are
 
 The paradox was resolved when Landauer and Bennett showed that Maxwell's demon has to erase its memory, and erasing has a cost. Maxwell's Demon, the software, forgets too: after each message it wipes the one-time key, and that key never answers again. And Maxwell's demon guards a door, which is where escalation would stand: letting honest senders through and making attackers pay.
 
+The second law says sorting is never free: someone pays. Escalation is how Maxwell's Demon makes sure it is the attacker. Each added dimension multiplies the states an attacker must search (2^16, 2^64, 2^256, 2^1024 at side 4), while the defender's step stays cheap. A large state space alone is no proof of hardness (2D fell in 37 conflicts), so whether that cost grows exponentially is still being tested.
+
 ## Two parts, one repository
 
 | | **Maxwell's Demon** (the encryption) | **Escalation** (the experiment) |
