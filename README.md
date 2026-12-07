@@ -42,11 +42,18 @@ The exact critical coupling is known only in 2D. The author's approximation give
 
 **K_d = 4 / (9 (d − 1))**
 
-In 3D this gives 2/9 ≈ 0.2222, within 0.3% of the simulated value (≈ 0.2217). It drifts slowly in higher dimensions (5D: 0.111 against ≈ 0.114). The coupling sets the share of live cells p through **p (1 − p) = K_d**, taking the dense root: p = 2/3 in 3D, 0.82 in 4D, 0.87 in 5D. (2D uses p(1 − p) = 1/8, so p = cos²(π/8).)
+In 3D this gives 2/9 ≈ 0.2222, within 0.3% of the simulated value (≈ 0.2217). It drifts slowly in higher dimensions (5D: 0.111 against ≈ 0.114). The coupling sets the share of live cells p through **p (1 − p) = K_d**, taking the dense root: p = 2/3 in 3D, 0.82 in 4D, 0.87 in 5D. (2D uses p(1 − p) = 1/8, so p = cos²(π/8).) The 2D model converges to the Ising critical inverse temperature, β_c = ½ ln(1 + √2) ≈ 0.4407.
 
 ## Escalation
 
-The defender runs the automaton forwards, which is cheap. An attacker has to run it **backwards**: find a lattice that leads to the one they see. When an attack is detected, the defender rebuilds the automaton in one more dimension, with K_d setting the new coupling.
+The defender runs the automaton forwards, which is cheap. An attacker has to run it **backwards**: find a lattice that leads to the one they see. The plan: when an attack is detected, the defender rebuilds the automaton in one more dimension, with K_d setting the new coupling. (Detection is designed, not yet built.)
+
+### The puzzle: the other side of the Garden of Eden
+
+A **Garden of Eden** is a lattice with no predecessor: no lattice leads to it, so it can only ever be a starting state (Moore and Myhill, 1962–63). Running the automaton backwards is the constructive side of that question, the **predecessor problem**: given a lattice, find one that leads to it.
+
+- **Every puzzle has an answer.** Many lattices lead to the same one here, and by the Garden of Eden theorem such a rule also has lattices with no predecessor. So a random lattice may be unsolvable. Puzzles are therefore made forwards, from a starting lattice drawn from physical noise and then discarded.
+- **Why dimension matters.** In one dimension a predecessor can be found quickly by sweeping along the line (de Bruijn graphs; Sutner, 1991). For some cellular-automaton rules, deciding whether a predecessor exists is NP-complete (Sutner, 1995). Whether this rule's puzzles are hard in practice is the open question that escalation tests.
 
 ### Overwhelming Attackers
 
