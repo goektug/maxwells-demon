@@ -2,6 +2,8 @@
 
 Code, experiments and documentation were developed with Claude Opus 5.5 (Anthropic), working with the author.
 
+The Ising automaton behind the planned puzzle gate is human work: the author designed the escalating frustrated Ising automaton and its Garden of Eden puzzle himself, before this project, and published it as [arXiv:2607.23167](https://arxiv.org/abs/2607.23167). The experiment scripts in this repository that test it were written with Claude.
+
 This project was reviewed twice by Mistral AI's assistant Le Chat. Both reviews shaped what is in this repository:
 
 > Mistral AI, Le Chat. *Review of the maxwells-demon repository* (github.com/goektug/maxwells-demon), 4 December 2026. First review: physics framing, randomness, tags, pre-shared secrets. Second review: per-machine randomness guarantees, tag cross-check, lattice-estimator check. Unpublished correspondence with the author.
@@ -27,11 +29,3 @@ This project was reviewed twice by Mistral AI's assistant Le Chat. Both reviews 
 | Cross-check the tag arithmetic against an independent implementation, with edge cases and near-miss forgeries | `tests/test_tags.py`, including the exact best forger on a small prime and two planted bugs |
 | Put the lattice-estimator command in the README so an outside check is one command away | *How to verify* in the [README](../README.md#how-to-verify) |
 | Its first reading of the tags as "self-built MACs" | It agreed that one-time Wegman–Carter tags have a complete information-theoretic bound, so the remaining risk was the arithmetic, now cross-checked |
-
-A post-quantum encryption scheme built from scratch on plain LWE, with an experimental Ising-automaton puzzle beside it.
-
-The receiver plays Maxwell's Demon. It holds a small secret that lets it sort noisy lattice values back onto two points; to everyone else the same values look like noise spread evenly around the circle. Every random number comes from CPU timing jitter, every secret lives in locked memory and is wiped after use, and nothing relies on outside cryptography libraries, hash functions or standards.
-
-> **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security proofs (textbook, Section 7) have not been checked by anyone else. Do not protect real data with it.
-
-Full textbook: [`docs/textbook.pdf`](textbook.pdf).
