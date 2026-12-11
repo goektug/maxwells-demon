@@ -11,5 +11,6 @@ Read on 10 December 2026, mostly from specifications, project pages and abstract
 | ising-hardware.md | Spin-glass proof-of-work, Ising machines | Our puzzle fits Ising hardware; fairness and the annealing work matter more |
 | honeytokens.md | Anthropic honeytokens | Decoys for Strix on the laptop and for PetRank |
 | rea.md | REA | Only for compiled parts, Ghidra only, no API keys |
+| rfc8019.md | RFC 8019, client puzzles in IKEv2 (read 11 Dec) | Escalate only under attack; several solutions to cut variance; priority by effort; stop solution reuse; a stateless cookie needs a reusable MAC, which we don't have |
 
 Still open: the Anubis and mCaptcha source (with REA for their built WebAssembly), full texts of the client-puzzle papers, the DIMPLE paper, and ThreatDefence's rules (author's link needed). Fairness rule and wait budget are recorded in HANDOFF under gate v1.
