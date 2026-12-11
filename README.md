@@ -130,10 +130,6 @@ maxwells-demon/
 └── docs/           textbook, usage, escalation, experiments, randomness, changelog, acknowledgements
 ```
 
-**Equation Automata:** [2D](https://github.com/goektug/Equation-Automata) · [3D](https://github.com/goektug/Equation-Automata-3D) · [paper](https://arxiv.org/abs/2607.23167)
-
-Göktuğ İslamoğlu. Built with Claude Opus 5.5 (Anthropic), reviewed by Mistral AI's Le Chat ([acknowledgements](docs/ACKNOWLEDGEMENTS.md), [changelog](docs/CHANGELOG.md)).
-
 ## References
 
 This is a research project, so every source it relies on is listed here. Entries with a DOI were checked against Crossref on 10 December 2026 (title, authors, year; none is marked retracted); arXiv entries against arXiv. Entries marked *no DOI* are conference papers or reports without one. Web sources were opened on the date given.
@@ -236,3 +232,9 @@ Opened on 10 December 2026 unless stated; notes on each in [docs/study/](docs/st
 - morluto. REA. https://github.com/morluto/rea
 - usestrix. Strix. https://github.com/usestrix/strix
 - Liquid AI. LFM3-1.7B. https://huggingface.co/LiquidAI/LFM3-1.7B
+
+---
+
+**Equation Automata:** [2D](https://github.com/goektug/Equation-Automata) · [3D](https://github.com/goektug/Equation-Automata-3D) · [paper](https://arxiv.org/abs/2607.23167)
+
+Göktuğ İslamoğlu. Built with Claude Opus 5.5 (Anthropic), reviewed by Mistral AI's Le Chat ([acknowledgements](docs/ACKNOWLEDGEMENTS.md), [changelog](docs/CHANGELOG.md)).
