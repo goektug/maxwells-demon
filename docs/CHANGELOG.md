@@ -1,5 +1,23 @@
 # Changelog
 
+### 2026-12-11: Lean check
+
+- securemem.py runs on macOS: core dumps off everywhere; Linux keeps PR_SET_DUMPABLE and MADV_DONTDUMP; macOS refuses debuggers with PT_DENY_ATTACH (it has neither Linux call).
+- lean/Hybrid.lean checked with Lean 4.36.0 and Mathlib on the author's Mac: no errors, no `sorry`.
+
+### 2026-12-10, evening: per-key rate limit
+
+- Failed outer tags are rate-limited per key (8 at once, then 1 per second; FAIL_BURST, FAIL_RATE). Envelopes over the limit are dropped before the tag check and leave the key untouched. MAX_FAIL rises from 8 to 2^17, so forgery over a key's life stays at most 2^17 × 2^-142.2 = 2^-125.2. A flood no longer erases a key; it still holds back the genuine envelope while it lasts.
+- Tests: 23 of 23 attack checks, including two new ones (the genuine envelope gets through after a flood; the lifetime cap erases the key).
+- docs/SPEC.md finished (rate limit, exact tag formula, disjoint parts of K, conversation lifecycle, crash argument). lean/Hybrid.lean: the hybrid lemma and the 192 × C count, to be built with Mathlib.
+
+### 2026-12-10 (v5): one bit per coefficient, for security margin
+
+- **1-bit encoding.** Each coefficient of v now carries one bit instead of two: 0 at round(q/8) = 416 (45°), 1 at round(5q/8) = 2081 (225°), decoded by the half-circle boundaries at 3q/8 and 7q/8. Decryption failure, computed exactly with the code's own arithmetic, drops from 2^-83.5 to **2^-309.5 per coefficient** (at most 2^-296.5 per envelope).
+- **Cost.** A block carries 16 bytes of K instead of 32, so an envelope has up to 64 blocks (was 32): envelopes **4.1–44 kB → 6.8–87 kB**, largest message unchanged at 952 bytes, public key unchanged at 147,493 bytes. The proof factor becomes (128 + 64) × C = 192 × C, about 0.3 bits more loss. Tag bound for the largest envelope: ε\_WC ≤ 2^-142.2.
+- **Not taken:** ELL = 256 would keep envelope sizes but double every key.
+- The wire format is now version 5 (`DBK5`, `DBE5`); version-4 keys and envelopes are refused. The public matrix file is unchanged.
+
 ### 2026-12-05 (v4): smaller keys and envelopes, lossless
 
 - **12-bit packing.** Every number in a public key or an envelope is below q = 3329, so it now takes 12 bits instead of 16 (3 bytes per pair). Public key **196,645 → 147,493 bytes** (−25%); envelopes **5.4–58 kB → 4.1–44 kB**. Security, proofs and the decryption-failure bound are unchanged: the packing is lossless and the tags cover the packed bytes. The wire format is now version 4 (`DBK4`, `DBE4`); version-3 keys and envelopes are refused. The public matrix file is unchanged.

@@ -39,10 +39,20 @@ print("active attacks")
 jj, kw = conv(); answered = 0
 for i in range(1024):                                      # the version-1 attack, now with well-formed junk
     u = np.zeros(d.N, dtype=np.int64); u[i % d.N] = d.Q // 5
-    body = d._env_header(jj, 3, 1) + d.pack12(np.concatenate([np.tile(u, (3, 1)), np.zeros((3, d.ELL), int)], 1)) + bytes(1 + d.TAG)
+    nbj = -(-(1 + d.TAG + d.LANE_KEY) // d.BLOCK_BYTES)       # smallest well-formed block count for a 1-byte payload
+    body = d._env_header(jj, nbj, 1) + d.pack12(np.concatenate([np.tile(u, (nbj, 1)), np.zeros((nbj, d.ELL), int)], 1)) + bytes(1 + d.TAG)
     answered += maxwell.open(body + os.urandom(d.TAG))[0]
-report("chosen-ciphertext key recovery (1,024 crafted envelopes)", answered == 0 and jj not in maxwell.keys,
-       f"{answered} decrypted; key erased after {d.MAX_FAIL} rejected envelopes")
+checked = maxwell.keys[jj]["fails"] if jj in maxwell.keys else -1
+report("chosen-ciphertext key recovery (1,024 crafted envelopes)", answered == 0 and 0 < checked <= d.FAIL_BURST + 2,
+       f"{answered} decrypted; {checked} tag checks, the rest dropped by the per-key rate limit")
+time.sleep(1.2 / d.FAIL_RATE)                              # one token refills: the genuine envelope gets through
+m, b = secret_message(text); env = sender.seal(kw, m); b.wipe()
+report("rate limit does not lock out the genuine envelope (after the flood)", opened_ok(maxwell.open(env), text))
+old = (d.MAX_FAIL, d.FAIL_BURST); d.MAX_FAIL, d.FAIL_BURST = 3, 100
+jj, kw = conv(); m, b = secret_message(text); env = sender.seal(kw, m); b.wipe()
+for x in (1, 2, 4): maxwell.open(env[:-1] + bytes([env[-1] ^ x]))
+report("lifetime cap: the key is erased after MAX_FAIL failed tags", jj not in maxwell.keys)
+d.MAX_FAIL, d.FAIL_BURST = old
 
 jj, kw = conv(); m, b = secret_message(text); env = sender.seal(kw, m); b.wipe()
 for _ in range(3): maxwell.open(env[:-1] + bytes([env[-1] ^ 1]))
@@ -50,12 +60,12 @@ report("junk no longer burns the key (3 bad envelopes, then the genuine one)", o
 
 hl = len(d._env_header(0, 0, 0))
 def edit_number(e, idx, delta):
-    """Change one packed lattice number of an envelope (version 4: 12 bits each), keeping it in 0..q-1."""
+    """Change one packed lattice number of an envelope (12 bits each), keeping it in 0..q-1."""
     nb = int.from_bytes(e[13:15], "little"); count = nb * (d.N + d.ELL)
     arr = d.unpack12(e, count, hl).copy(); arr[idx] = (arr[idx] + delta) % d.Q
     return e[:hl] + d.pack12(arr) + e[hl + 3 * count // 2:]
 mutations = {
-    "flip a message symbol (v + q/4)": lambda e: edit_number(e, d.N, d.Q // 4),      # first v of block 0
+    "flip a message bit (v + q/2)": lambda e: edit_number(e, d.N, d.Q // 2),      # first v of block 0
     "change u": lambda e: edit_number(e, 0, 1),
     "flip a payload bit": lambda e: e[:-2 * d.TAG - 1] + bytes([e[-2 * d.TAG - 1] ^ 1]) + e[-2 * d.TAG:],
     "flip a bit of the hidden inner tag": lambda e: e[:-d.TAG - 1] + bytes([e[-d.TAG - 1] ^ 1]) + e[-d.TAG:],
@@ -100,7 +110,7 @@ print("robustness")
 jj, kw = conv(); m, b = secret_message(text); env = sender.seal(kw, m); b.wipe()
 # a genuine-looking envelope whose lattice part decrypts wrongly (as in a rare decryption failure):
 # re-tag it with the real pre-shared chunk, so only the inner check stands between it and the inbox
-bad = bytearray(mutations["flip a message symbol (v + q/4)"](env))[:-d.TAG]
+bad = bytearray(mutations["flip a message bit (v + q/2)"](env))[:-d.TAG]
 tag = np.zeros(d.TAG, np.uint8); d.authenticate(maxwell.psk.chunk(jj, 1), np.frombuffer(bytes(bad), np.uint8), tag)
 report("decryption failure is caught by the inner check", not maxwell.open(bytes(bad) + tag.tobytes())[0])
 

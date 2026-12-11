@@ -4,9 +4,11 @@ Dec 6, 2026 · @Göktuğ İslamoğlu
 
 ## Scope
 
+*The model is the pre-shared-key model by design: the scheme is a post-quantum channel for parties who exchanged a key once. A protocol for strangers (public-key authentication by signatures, chosen-ciphertext security by the Fujisaki–Okamoto transform, a handshake) is the planned next stage and is not covered by anything below.*
+
 If decision-LWE is hard at n = 768, q = 3329 with binomial noise (η = 2), and the randomness is ideal, an attacker learns essentially nothing about any message, and cannot forge an envelope without the pre-shared key. This is a sketch for reviewers, not a full proof; it covers wire format v4.
 
-**The scheme in one paragraph.** One installation draws a public matrix A (768 × 768, uniform mod q) from physical noise and tags it with the setup key. A one-time key is Bt = SᵀA + E, with S (768 × 128) and E (128 × 768) drawn from the noise distribution χ. An envelope carries up to about 32 blocks; each block picks a fresh r from χ and sends u = Aᵀr + e1 (768 values) and v = Bt·r + e2 + Encode(m) (128 values), where m is 32 bytes of the message key K. The payload is XORed with K, carries an inner Wegman–Carter tag, and the whole envelope carries an outer tag keyed by a fresh slice of the pre-shared key. The receiver checks the outer tag before any lattice work, and erases the key after 8 failed tags (MAX\_FAIL).
+**The scheme in one paragraph.** One installation draws a public matrix A (768 × 768, uniform mod q) from physical noise and tags it with the setup key. A one-time key is Bt = SᵀA + E, with S (768 × 128) and E (128 × 768) drawn from the noise distribution χ. An envelope carries up to 64 blocks; each block picks a fresh r from χ and sends u = Aᵀr + e1 (768 values) and v = Bt·r + e2 + Encode(m) (128 values), where m is 16 bytes (128 bits) of the message key K, one bit per coefficient. The payload is XORed with K, carries an inner Wegman–Carter tag, and the whole envelope carries an outer tag keyed by a fresh slice of the pre-shared key. The receiver checks the outer tag before any lattice work, and erases the key after 2^17 failed tags (MAX\_FAIL), with failed tags rate-limited per key.
 
 **Assumptions.**
 
@@ -17,7 +19,7 @@ If decision-LWE is hard at n = 768, q = 3329 with binomial noise (η = 2), and t
 
 ## Confidentiality: a two-stage hybrid
 
-An attacker's advantage in telling envelopes of two chosen messages apart is at most 160 × C times the advantage against one LWE instance, where C is the number of conversations (one-time keys) under one installation's A. The argument replaces real values with uniform ones in two stages, each step bounded by one LWE instance.
+An attacker's advantage in telling envelopes of two chosen messages apart is at most 192 × C times the advantage against one LWE instance, where C is the number of conversations (one-time keys) under one installation's A. The argument replaces real values with uniform ones in two stages, each step bounded by one LWE instance.
 
 **Game 0, the real world.** The attacker sees A, every key Bt₁ … Bt\_C, and every envelope. It may choose the messages.
 
@@ -29,12 +31,12 @@ An attacker's advantage in telling envelopes of two chosen messages apart is at 
 \begin{pmatrix} u \\ v - \mathrm{Encode}(m) \end{pmatrix} = \begin{pmatrix} A^{T} \\ B^{t} \end{pmatrix} r + \begin{pmatrix} e_1 \\ e_2 \end{pmatrix}
 ```
 
-That is one LWE instance with secret r and 768 + 128 = 896 samples from a uniform matrix. Each block has its own fresh r, so replace the blocks one at a time: at most 32 × C steps (one envelope per key, about 32 blocks per envelope). Once v is uniform it hides Encode(m), so K is hidden, and the payload XORed with K is a one-time pad.
+That is one LWE instance with secret r and 768 + 128 = 896 samples from a uniform matrix. Each block has its own fresh r, so replace the blocks one at a time: at most 64 × C steps (one envelope per key, at most 64 blocks per envelope). Once v is uniform it hides Encode(m), so K is hidden, and the payload XORed with K is a one-time pad.
 
 **The bound.** More samples can only help an attacker, so the 896-sample advantage bounds the 768-sample one too:
 
 ```latex
-\mathrm{Adv}^{\mathrm{conf}} \le (128 + 32)\, C \cdot \mathrm{Adv}^{\mathrm{LWE}}_{n=768,\, m=896,\, q=3329,\, \eta=2} + \varepsilon_{\mathrm{forge}}
+\mathrm{Adv}^{\mathrm{conf}} \le (128 + 64)\, C \cdot \mathrm{Adv}^{\mathrm{LWE}}_{n=768,\, m=896,\, q=3329,\, \eta=2} + \varepsilon_{\mathrm{forge}}
 ```
 
 The last term covers active attackers: as long as no forged envelope passes the outer tag, the receiver never decrypts anything the attacker made, so the attacker gets no decryption oracle (next section).
@@ -46,22 +48,26 @@ One A shared by every key and ciphertext does not break the argument: the reduct
 Forging an envelope succeeds with probability at most 8 × C × ε\_WC, with no computational assumption. Here ε\_WC is the forging probability of one attempt against the tag's hash family (to be stated in SPEC.md from the family's parameters).
 
 - **One genuine tag per key slice.** Each outer tag uses a fresh slice of the pre-shared key, used once. A Wegman–Carter tag is then information-theoretically secure: seeing one tag does not help forge another beyond ε\_WC per try.
-- **MAX\_FAIL caps the tries.** A key is erased after 8 failed tags on well-formed envelopes, so an attacker gets at most 8 counted attempts per key. A union bound gives 8 × ε\_WC per key and 8 × C × ε\_WC overall. Malformed envelopes are rejected on public format rules before the tag and teach the attacker nothing.
+- **MAX\_FAIL caps the tries.** Failed tags on well-formed envelopes are rate-limited per key (8 at once, then 1 per second; over the limit, envelopes are dropped before the tag check) and a key is erased after 2^17 of them, so an attacker gets at most 2^17 counted attempts per key. A union bound gives 2^17 × ε\_WC ≤ 2^-125.2 per key and 2^17 × C × ε\_WC overall. Malformed envelopes are rejected on public format rules before the tag and teach the attacker nothing.
 - **Tag before lattice.** The outer tag is checked before any LWE work, so without the pre-shared key no attacker-made envelope reaches decryption. That is what lets Stage 1 and 2 above treat the attacker as passive.
 - **A is covered too.** A swapped (trapdoored) A fails the setup-key tag and is refused, so the proof's uniform A is the one in use.
 - **Inner tag.** It adds a check on the payload under K. Its exact keying goes into SPEC.md; the bound above does not depend on it.
 
 ## What the bound costs in bits
 
-The proof loses log2(160 × C) bits: about 17 at a thousand conversations and 27 at a million. That is a loss in what is proven, not a known attack. Reading the bound plainly against the estimated attack costs:
+The proof loses log2(192 × C) bits: about 18 at a thousand conversations and 28 at a million. That is a loss in what is proven, not a known attack. Reading the bound plainly against the estimated attack costs:
 
-| Conversations per installation (C) | Bits lost | Proven level, classical (from 2^180) | Proven level, quantum (from 2^163.5) |
+| Conversations per installation (C) | Bits lost | Proven level, classical (from 2^182.2) | Proven level, quantum (from 2^165.4) |
 | --- | --- | --- | --- |
-| 1 | 7.3 | about 2^173 | about 2^156 |
-| 1,000 | 17.3 | about 2^163 | about 2^146 |
-| 1,000,000 | 27.3 | about 2^153 | about 2^136 |
+| 1 | 7.6 | about 2^174.6 | about 2^157.8 |
+| 1,000 | 17.6 | about 2^164.6 | about 2^147.8 |
+| 1,000,000 | 27.5 | about 2^154.7 | about 2^137.9 |
 
-Even at a million conversations the proven level stays far above 2^128. One check before publishing: the 2^180 and 2^163.5 estimates must have been run with at least 896 samples per secret, the number Stage 2 hands the attacker.
+Even at a million conversations the proven level stays far above 2^128. The 2^182.2 and 2^165.4 figures are core-SVP from our own lattice-estimator run with 896 samples per secret, the number Stage 2 hands the attacker; 768 samples give the same figures ([PARAMETERS.md](PARAMETERS.md)).
+
+## Correctness: one bit per coefficient (version 5)
+
+Each coefficient of v carries one bit: 0 at round(q/8) = 416 (45°) and 1 at round(5q/8) = 2081 (225°), decoded by the half-circle boundaries at 3q/8 and 7q/8. Decryption fails only if the noise term ⟨e, r⟩ + e2 − ⟨s, e1⟩ moves a coefficient by more than about q/4. Computed exactly from the noise distributions with the code's own arithmetic (not simulated): 2^-309.5 per coefficient, at most 2^-302.5 per block and at most 2^-296.5 per 64-block envelope. The earlier 2-bit encoding gave 2^-83.5 per coefficient; it was dropped for this margin.
 
 ## Which attackers it stops
 
@@ -84,6 +90,6 @@ The scheme claims to stop an attacker who records traffic now and has a quantum 
 - **Tightness.** Whether the factor 160 × C can be reduced is open; the Stack Exchange answerer knew of no tighter reduction for multi-secret LWE with a shared matrix.
 - **To fix in SPEC.md:** the Encode map and its decryption-failure probability (computed, not simulated), ε\_WC from the tag family's parameters, and the inner tag's keying.
 - **To check in the estimator script:** 896 samples per secret.
-- **Lean.** The two-stage hybrid is the part to formalise first.
+- **Lean.** The hybrid step is machine-checked: `lean/Hybrid.lean` proves the telescoping bound, the step count 128C + 64C = 192C and the total bound with the integrity hop (Lean 4.36.0 with Mathlib, 11 Dec 2026, no `sorry`). The reductions behind each single step remain pen and paper.
 
 **Credits.** The shared-A hybrid argument and the multi-secret view of the key matrix were confirmed by Haotian Yin in an answer on Cryptography Stack Exchange. Written with Claude Opus 5.5 and Mistral.

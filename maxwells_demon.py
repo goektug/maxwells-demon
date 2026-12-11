@@ -4,6 +4,9 @@ Changes from version 2:
   * Wire format with strict parsing: magic, version, sizes and value ranges are checked before anything else.
   * Maxwell's Demon checks the sender's authenticator BEFORE decrypting. Junk envelopes no longer burn the key; a key
     is erased after the first genuine envelope, after MAX_FAIL rejected ones, or after KEY_TTL seconds.
+    (Version 5, 10 Dec 2026: failed tags are rate-limited per key, FAIL_BURST at once and FAIL_RATE per second after
+    that; envelopes over the limit are dropped before the tag check, cost almost nothing and do not touch the key.
+    MAX_FAIL is now 2^17, so forgery over a key's life stays below 2^17 x 2^-142.2 = 2^-125.2.)
   * Inner check: the sender authenticates message + pad with a key carried inside the lattice encryption, so a
     rare decryption failure is detected instead of returning a corrupted message.
   * Pre-shared secret kept in locked memory; conversation numbers journalled to disk (fsync) BEFORE use, so a
@@ -23,8 +26,10 @@ from jitter import fill_bits
 harden_process()
 
 Q, N, ELL, ETA = 3329, 768, 128, 2
-MAGIC_K, MAGIC_E, VERSION = b"DBK4", b"DBE4", 4     # version 4: 12-bit packed numbers (3 bytes per 2 values)
-MAX_BLOCKS, MAX_FAIL, KEY_TTL = 32, 8, 3600.0
+MAGIC_K, MAGIC_E, VERSION = b"DBK5", b"DBE5", 5     # version 5: 1 bit per coefficient (v4: 2 bits); 12-bit packing
+MAX_BLOCKS, MAX_FAIL, KEY_TTL = 64, 2 ** 17, 3600.0
+FAIL_BURST, FAIL_RATE = 8, 1.0                           # per key: failed tag checks allowed at once, then per second
+BLOCK_BYTES = ELL // 8                                   # 16 bytes of K per block: one bit per coefficient
 LANE_KEY = 48                                            # bytes of key per authenticator (3 lanes x (k, s))
 TAG = 24                                                 # bytes per authenticator tag
 P61 = np.uint64((1 << 61) - 1)
@@ -260,7 +265,7 @@ def parse_envelope(wire):
     if not isinstance(wire, (bytes, bytearray)) or len(wire) < hl + TAG or wire[:4] != MAGIC_E or wire[4] != VERSION:
         raise Rejected("malformed envelope")
     j, nb, paylen = struct.unpack("<QHI", wire[5:hl])
-    if not (1 <= nb <= MAX_BLOCKS) or paylen + TAG + LANE_KEY > 32 * nb or paylen + TAG + LANE_KEY <= 32 * (nb - 1):
+    if not (1 <= nb <= MAX_BLOCKS) or paylen + TAG + LANE_KEY > BLOCK_BYTES * nb or paylen + TAG + LANE_KEY <= BLOCK_BYTES * (nb - 1):
         raise Rejected("malformed envelope")
     body = 3 * nb * (N + ELL) // 2
     if len(wire) != hl + body + paylen + TAG + TAG:
@@ -271,28 +276,32 @@ def parse_envelope(wire):
     payload = np.frombuffer(wire, dtype=np.uint8, count=paylen + TAG, offset=hl + body)
     return j, arr[:, :N], arr[:, N:], payload, np.frombuffer(wire, dtype=np.uint8, count=TAG, offset=len(wire) - TAG), np.frombuffer(wire, dtype=np.uint8, count=len(wire) - TAG)
 
-# ---------------------------------------------------------------- symbols on the Ising critical points
+# ---------------------------------------------------------------- 1-bit encoding (plain; no physics in the encryption)
 def bytes_to_centers(k_u8, out_i64):
-    """32 secret bytes -> 128 symbols -> their positions on Z_q (45, 135, 225, 315 degrees), all in place."""
-    wide, bw = secure_array(np.int64, (4, 32))
+    """16 secret bytes -> 128 bits -> their positions on Z_q, all in place. Bit 0 sits at Q/8 (45 degrees),
+    bit 1 at 5Q/8 (225 degrees); 3Q/8 and 7Q/8 (135 and 315 degrees) are the decision boundaries. A plain encoding:
+    it adds no security. One bit per coefficient leaves a margin of Q/4 for the noise (version 4 put 2 bits on four
+    points, margin Q/8)."""
+    wide, bw = secure_array(np.int64, (8, BLOCK_BYTES))
     try:
-        for c in range(4):
+        for c in range(8):
             np.copyto(wide[c], k_u8, casting="unsafe")                     # contiguous widening copy
-            np.right_shift(wide[c], 6 - 2 * c, out=wide[c]); np.bitwise_and(wide[c], 3, out=wide[c])
-            np.copyto(out_i64.reshape(32, 4)[:, c], wide[c])
-        np.multiply(out_i64, 2 * Q, out=out_i64); np.add(out_i64, Q + 4, out=out_i64)
-        np.floor_divide(out_i64, 8, out=out_i64)
+            np.right_shift(wide[c], 7 - c, out=wide[c]); np.bitwise_and(wide[c], 1, out=wide[c])
+            np.copyto(out_i64.reshape(BLOCK_BYTES, 8)[:, c], wide[c])
+        np.multiply(out_i64, 8 * Q, out=out_i64); np.add(out_i64, 2 * Q + 8, out=out_i64)   # round((4b + 1) Q / 8)
+        np.floor_divide(out_i64, 16, out=out_i64)
     finally:
         bw.wipe()
 
-def quarters_to_bytes(w_i64, out_u8):
-    """Decoded values -> which quarter of the circle (the critical point read) -> 32 bytes, in place."""
-    np.multiply(w_i64, 4, out=w_i64); np.floor_divide(w_i64, Q, out=w_i64)
-    s = w_i64.reshape(32, 4)
-    acc, ba = secure_array(np.int64, (32,))
+def halves_to_bytes(w_i64, out_u8):
+    """Decoded values -> which half of the circle (between the boundaries at 3Q/8 and 7Q/8) -> 16 bytes, in place."""
+    np.multiply(w_i64, 8, out=w_i64); np.add(w_i64, Q, out=w_i64)
+    np.floor_divide(w_i64, 4 * Q, out=w_i64); np.bitwise_and(w_i64, 1, out=w_i64)      # 1 iff 3Q/8 <= w < 7Q/8
+    s = w_i64.reshape(BLOCK_BYTES, 8)
+    acc, ba = secure_array(np.int64, (BLOCK_BYTES,))
     try:
-        for c in range(4):
-            np.left_shift(s[:, c], 6 - 2 * c, out=s[:, c]); np.add(acc, s[:, c], out=acc)
+        for c in range(8):
+            np.left_shift(s[:, c], 7 - c, out=s[:, c]); np.add(acc, s[:, c], out=acc)
         np.copyto(out_u8, acc, casting="unsafe")
     finally:
         ba.wipe()
@@ -324,7 +333,8 @@ class MaxwellsDemon:
             np.matmul(St, self.A.T, out=Bt); np.add(Bt, Et, out=Bt); np.mod(Bt, Q, out=Bt)
         finally:
             self.erasures.append(ebuf.wipe())
-        self.keys[j] = {"St": St, "buf": buf, "fails": 0, "t": time.monotonic()}
+        now = time.monotonic()
+        self.keys[j] = {"St": St, "buf": buf, "fails": 0, "t": now, "tokens": float(FAIL_BURST), "tt": now}
         body = _key_header(j) + pack12(Bt)
         tag = np.zeros(TAG, dtype=np.uint8)
         authenticate(self.psk.chunk(j, 0), np.frombuffer(body, dtype=np.uint8), tag)
@@ -340,26 +350,33 @@ class MaxwellsDemon:
         rec = self.keys.get(j)
         if rec is None:
             return False, None
+        now = time.monotonic()                              # per-key rate limit on failed tags: refill, then gate
+        rec["tokens"] = min(float(FAIL_BURST), rec["tokens"] + (now - rec["tt"]) * FAIL_RATE)
+        rec["tt"] = now
+        if rec["tokens"] < 1.0:                             # over the limit: dropped before the tag check, key untouched
+            self.dropped = getattr(self, "dropped", 0) + 1
+            return False, None
         calc, bc = secure_array(np.uint8, (TAG,))
         try:
             authenticate(self.psk.chunk(j, 1), signed, calc)
             ok = tags_equal(calc, tag)
         finally:
             bc.wipe()
-        if not ok:                                          # junk does not burn the key, but only MAX_FAIL tries
+        if not ok:                                          # junk does not burn the key; it spends one rate token
+            rec["tokens"] -= 1.0
             rec["fails"] += 1
             if rec["fails"] >= MAX_FAIL:
                 self._erase(j)
             return False, None
         nb, paylen = us.shape[0], payload.size - TAG
-        K, bk = secure_array(np.uint8, (32 * nb,))
+        K, bk = secure_array(np.uint8, (BLOCK_BYTES * nb,))
         w, bw = secure_array(np.int64, (ELL,))
         msg_buf = SecureBuffer(paylen + TAG)
         pt = msg_buf.view(np.uint8, (paylen + TAG,))
         try:
             for b in range(nb):
                 np.matmul(rec["St"], us[b], out=w); np.subtract(vs[b], w, out=w); np.mod(w, Q, out=w)
-                quarters_to_bytes(w, K[32 * b:32 * b + 32])
+                halves_to_bytes(w, K[BLOCK_BYTES * b:BLOCK_BYTES * (b + 1)])
             np.bitwise_xor(payload, K[:paylen + TAG], out=pt)              # message and inner tag
             # inner check: message and pad authenticated under a key that travelled inside the lattice
             inner, bi = secure_array(np.uint8, (TAG,))
@@ -392,10 +409,10 @@ class Sender:
         finally:
             bc.wipe()
         paylen = message_u8.size
-        nb = -(-(paylen + TAG + LANE_KEY) // 32)
+        nb = -(-(paylen + TAG + LANE_KEY) // BLOCK_BYTES)
         if nb > MAX_BLOCKS:
             raise Rejected("message too long")
-        K, bk = secure_array(np.uint8, (32 * nb,))
+        K, bk = secure_array(np.uint8, (BLOCK_BYTES * nb,))
         ext, be = secure_array(np.uint8, (paylen + TAG,))
         r, br = secure_array(np.int64, (N,)); e1, b1 = secure_array(np.int64, (N,))
         e2, b2 = secure_array(np.int64, (ELL,)); cen, bcn = secure_array(np.int64, (ELL,))
@@ -409,7 +426,7 @@ class Sender:
             for b in range(nb):
                 small_into(r); small_into(e1); small_into(e2)
                 np.matmul(self.A.T, r, out=us[b]); np.add(us[b], e1, out=us[b]); np.mod(us[b], Q, out=us[b])
-                bytes_to_centers(K[32 * b:32 * b + 32], cen)
+                bytes_to_centers(K[BLOCK_BYTES * b:BLOCK_BYTES * (b + 1)], cen)
                 np.matmul(Bt, r, out=vs[b]); np.add(vs[b], e2, out=vs[b]); np.add(vs[b], cen, out=vs[b]); np.mod(vs[b], Q, out=vs[b])
         finally:
             for x in (bk, be, br, b1, b2, bcn):

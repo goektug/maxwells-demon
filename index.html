@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maxwell's Demon: lattice cryptography on the Ising critical points</title>
+<title>Maxwell's Demon: lattice cryptography and an Ising-automaton puzzle</title>
 <meta name="description" content="Post-quantum lattice encryption built from scratch, and an open question on the Frustrated Ising automaton.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Maxwell's Demon">
@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="Maxwell's Demon: title beside a striped 100 by 100 frame of the Equation Automata lattice in yellow and purple.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://goektug.github.io/maxwells-demon/docs/social-card.png">
-<meta name="description" content="A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.">
+<meta name="description" content="A post-quantum encryption scheme built from scratch, on plain LWE, with an experimental Ising-automaton puzzle beside it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
 
 <header class="hero">
   <h1>Maxwell's Demon</h1>
-  <p class="lede">A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.</p>
+  <p class="lede">A post-quantum encryption scheme built from scratch, on plain LWE, with an experimental Ising-automaton puzzle beside it.</p>
   <p class="status">Research prototype. Nobody outside its development has reviewed it yet: please attack it, and do not protect real data with it.</p>
   <ul class="links">
     <li><a href="https://github.com/goektug/maxwells-demon">Source code on GitHub</a></li>
@@ -147,24 +147,24 @@
 </header>
 
 <figure class="box" aria-labelledby="box-caption">
-  <svg id="box" viewBox="0 0 1000 470" role="img" aria-label="The same ciphertext values as Maxwell's Demon reads them, clustered on four critical points, and as anyone else sees them, spread around the circle."></svg>
-  <figcaption id="box-caption">Each dot is one value from a real run of the lattice encryption (the n = 512 prototype in experiments/), placed on a circle by its position modulo q. With the secret key, Maxwell's Demon strips the lattice noise and every value settles onto one of four Ising critical points: ferromagnetic at 45° north (<span class="ferro">blue</span>), antiferromagnetic at 45° south (<span class="antiferro">red</span>). Without it, the same values are spread evenly around the circle.<button type="button" id="replay">Replay the sorting</button></figcaption>
+  <svg id="box" viewBox="0 0 1000 470" role="img" aria-label="The same ciphertext values as Maxwell's Demon reads them, clustered on four points (the earlier 2-bit encoding), and as anyone else sees them, spread around the circle."></svg>
+  <figcaption id="box-caption">Each dot is one value from a real run of the lattice encryption (the n = 512 prototype in experiments/), placed on a circle by its position modulo q. With the secret key, Maxwell's Demon strips the lattice noise and every value settles onto one of four points (the earlier 2-bit encoding; version 5 uses two, 45° and 225°). Without it, the same values are spread evenly around the circle.<button type="button" id="replay">Replay the sorting</button></figcaption>
 </figure>
 
 <main>
 <section aria-labelledby="how">
   <h2 id="how">How it works, step by step</h2>
-  <p class="column">A message travels from the sender to Maxwell's Demon in ten steps. The physics decides where each symbol sits; a lattice problem keeps it secret; a pre-shared secret proves who is talking.</p>
+  <p class="column">A message travels from the sender to Maxwell's Demon in ten steps. The physics decides where each bit sits; a lattice problem keeps it secret; a pre-shared secret proves who is talking.</p>
   <ol class="steps">
     <li><div><strong>Meet once.</strong> <span class="who">Both sides.</span> Take home the same block of randomness, made from CPU timing noise. It is only ever used to prove who is talking.</div></li>
     <li class="demon"><div><strong>Fix the public matrix A.</strong> <span class="who">Maxwell's Demon.</span> Generate it once from physical noise and tag it with the pre-shared secret, so nobody can later swap in a matrix with a hidden trapdoor.</div></li>
     <li class="demon"><div><strong>Make a one-time key.</strong> <span class="who">Maxwell's Demon.</span> Draw a small secret S and noise E, publish B = A·S + E, tag B with the pre-shared secret. S stays in locked memory.</div></li>
     <li><div><strong>Check the tags.</strong> <span class="who">Sender.</span> A wrong tag on the key or on A means something was swapped in transit: stop.</div></li>
-    <li><div><strong>Draw fresh key material K</strong> from timing noise and split it into 2-bit symbols. <span class="who">Sender.</span></div></li>
-    <li><div><strong>Put each symbol on a critical point:</strong> 45°, 135°, 225° or 315° on the circle, which is ±2β<sub>c</sub> on the Mercator globe. <span class="who">Sender.</span></div></li>
-    <li><div><strong>Seal and tag.</strong> <span class="who">Sender.</span> Hide the symbols in noisy lattice blocks, pad the message with K and add an inner tag, then tag the whole envelope with the pre-shared secret.</div></li>
+    <li><div><strong>Draw fresh key material K</strong> from timing noise and split it into bits. <span class="who">Sender.</span></div></li>
+    <li><div><strong>Encode each bit:</strong> 0 at q/8, 1 at 5q/8 (45° and 225° on the circle), the standard 1-bit encoding. <span class="who">Sender.</span></div></li>
+    <li><div><strong>Seal and tag.</strong> <span class="who">Sender.</span> Hide the bits in noisy lattice blocks, pad the message with K and add an inner tag, then tag the whole envelope with the pre-shared secret.</div></li>
     <li class="demon"><div><strong>Check the outer tag first.</strong> <span class="who">Maxwell's Demon.</span> Anything that fails is never decrypted.</div></li>
-    <li class="demon"><div><strong>Sort the noise away.</strong> <span class="who">Maxwell's Demon.</span> With S, remove the lattice noise and read which quarter of the circle each value fell in: the equator and the poles are the boundaries. Recover K, remove the pad, check the inner tag.</div></li>
+    <li class="demon"><div><strong>Sort the noise away.</strong> <span class="who">Maxwell's Demon.</span> With S, remove the lattice noise and read which half of the circle each value fell in: the boundaries sit at 135° and 315°. Recover K, remove the pad, check the inner tag.</div></li>
     <li class="demon"><div><strong>Forget.</strong> <span class="who">Maxwell's Demon.</span> Deliver the message, then wipe S, K and the used pieces of the pre-shared secret from memory and disk. That key never answers again.</div></li>
   </ol>
 </section>
@@ -179,7 +179,7 @@
     <li>gd(2K) = 45° <small>the Gudermannian turns the coupling into a latitude</small></li>
     <li>tan(π/8) = tanh β<sub>c</sub> = √2 − 1 <small>β<sub>c</sub> = ½ ln(1+√2) ≈ 0.4407</small></li>
   </ul>
-  <p class="column">Read the coupling as a latitude and the Ising phase diagram becomes a globe, drawn with Mercator's projection. The four critical points are where the scheme puts its symbols, because they sit exactly halfway between the decoding boundaries.</p>
+  <p class="column">Read the coupling as a latitude and the Ising phase diagram becomes a globe, drawn with Mercator's projection. This is background for the puzzle experiment; the encryption does not use it.</p>
   <table>
     <thead><tr><th>Latitude</th><th class="num">Mercator height</th><th>Coupling</th><th>Phase</th></tr></thead>
     <tbody>
@@ -198,7 +198,7 @@
   <table>
     <thead><tr><th>Attack</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>1,024 crafted ciphertexts to recover the private key</td><td>0 decryptions; the key is erased after 8 rejected envelopes</td></tr>
+      <tr><td>1,024 crafted ciphertexts to recover the private key</td><td>0 decryptions; 8 tag checks, the rest dropped by the per-key rate limit</td></tr>
       <tr><td>Tampering with any part of an envelope</td><td>rejected; the genuine envelope is still delivered</td></tr>
       <tr><td>Replaying a delivered envelope</td><td>rejected: the key is gone</td></tr>
       <tr><td>Swapping the public key in transit</td><td>the sender detects it and stops</td></tr>
@@ -221,7 +221,7 @@
       <tr><th>Forging a tag</th><td>at most 2<sup>−138</sup> per attempt, against any computer</td></tr>
       <tr><th>Decryption failure</th><td>at most 2<sup>−62.5</sup> per envelope, and always detected</td></tr>
       <tr><th>Randomness</th><td>measured on each machine by <code>mdemon.py assess</code>; 0.82 to 0.85 bits per raw bit on the test machine, about what a perfect coin scores on the same estimators; δ ≤ 2<sup>−73</sup> per conversation at the calibrated fold; 188 of 188 NIST SP 800-22 sub-tests passed</td></tr>
-      <tr><th>Sizes</th><td>public key 147,493 bytes; envelope 4.1 to 44 kB; public matrix 1.2 MB</td></tr>
+      <tr><th>Sizes</th><td>public key 147,493 bytes; envelope 6.8 to 87 kB; public matrix 1.2 MB</td></tr>
       <tr><th>Speed</th><td>one-time key 7 s (physical randomness is slow); sealing 1 to 3 s; opening under 0.25 s</td></tr>
     </tbody>
   </table>

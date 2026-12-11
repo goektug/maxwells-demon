@@ -28,9 +28,9 @@ This project was reviewed twice by Mistral AI's assistant Le Chat. Both reviews 
 | Put the lattice-estimator command in the README so an outside check is one command away | *How to verify* in the [README](../README.md#how-to-verify) |
 | Its first reading of the tags as "self-built MACs" | It agreed that one-time Wegman–Carter tags have a complete information-theoretic bound, so the remaining risk was the arithmetic, now cross-checked |
 
-A post-quantum encryption scheme built from scratch, whose messages sit on the critical points of the 2D Ising model.
+A post-quantum encryption scheme built from scratch on plain LWE, with an experimental Ising-automaton puzzle beside it.
 
-The receiver plays Maxwell's Demon. It holds a small secret that lets it sort noisy lattice values back onto four critical points; to everyone else the same values look like noise spread evenly around the circle. Every random number comes from CPU timing jitter, every secret lives in locked memory and is wiped after use, and nothing relies on outside cryptography libraries, hash functions or standards.
+The receiver plays Maxwell's Demon. It holds a small secret that lets it sort noisy lattice values back onto two points; to everyone else the same values look like noise spread evenly around the circle. Every random number comes from CPU timing jitter, every secret lives in locked memory and is wiped after use, and nothing relies on outside cryptography libraries, hash functions or standards.
 
 > **Status: research prototype.** It passes every test in this repository, but nobody outside its development has reviewed it, and its security proofs (textbook, Section 7) have not been checked by anyone else. Do not protect real data with it.
 

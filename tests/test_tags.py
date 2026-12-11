@@ -65,7 +65,7 @@ for n in lengths:
     if impl_tag(key, data) != ref_tag(key, data):
         bad += 1
 check(f"{len(lengths)} random inputs (0 to 20,000 bytes) agree", bad == 0)
-for n in (147_469, 44_000):                 # a public key body and the largest envelope body (version 4)
+for n in (147_469, 87_100):                 # a public key body and just above the largest envelope body (version 5)
     key, data = rand_bytes(48), rand_bytes(n)
     check(f"{n:,}-byte message agrees", impl_tag(key, data) == ref_tag(key, data))
 

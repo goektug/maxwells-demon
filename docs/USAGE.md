@@ -9,8 +9,8 @@ The full guide: how the scheme works, how two people use it, what travels, the r
 3. **Maxwell's Demon makes a one-time key:** a small secret S and noise E, publishes B = A·S + E, and tags B with the pre-shared secret.
 4. **The sender checks both tags.** A wrong tag means something was swapped in transit: stop.
 5. **The sender draws fresh key material K** from timing noise.
-6. **Each 2-bit symbol of K goes onto an Ising critical point:** 45°, 135°, 225° or 315° on a circle (±2β_c on the Mercator globe).
-7. **The sender seals and tags:** symbols hidden in noisy lattice blocks, message padded with K plus an inner tag, the whole envelope tagged with the pre-shared secret.
+6. **Each bit of K is encoded:** 0 at q/8, 1 at 5q/8 (45° and 225° on a circle), the standard 1-bit encoding. One bit per coefficient keeps decryption failure below 2^-296 per envelope.
+7. **The sender seals and tags:** bits hidden in noisy lattice blocks, message padded with K plus an inner tag, the whole envelope tagged with the pre-shared secret.
 8. **Maxwell's Demon checks the outer tag first.** Anything that fails is never decrypted.
 9. **Maxwell's Demon sorts the noise away** with S, reads which quarter of the circle each value is in, recovers K, removes the pad and checks the inner tag.
 10. **Maxwell's Demon forgets:** it delivers the message and wipes S, K and the used pieces of the pre-shared secret. That key never answers again.
@@ -125,7 +125,7 @@ Messages go in and come out as numpy views on locked memory (`securemem.SecureBu
 | Decryption failure | at most 2^-62.5 per envelope, and detected |
 | Randomness | measured per machine by `mdemon.py assess`; test machine 0.82–0.85 bits per raw bit, about what a perfect coin scores on these estimators; fold 32 gives δ ≤ 2^-73 per conversation; 188/188 NIST SP 800-22 sub-tests |
 | Test suites | 21/21 attack checks, 12/12 tag cross-checks, 17/17 assessment checks; 0 copies of secrets found in memory |
-| Sizes | public key 147,493 bytes; envelope 4.1–44 kB; public matrix 1.2 MB |
+| Sizes | public key 147,493 bytes; envelope 6.8–87 kB (messages up to 952 bytes); public matrix 1.2 MB |
 
 ## How to verify
 
@@ -151,4 +151,4 @@ ea_non_iid lsb.bin 1
 
 ## Limits
 
-Proofs cover one conversation against an outsider in a game-based model, not an insider or a composable model, and nobody outside has checked them; attack costs come from our own core-SVP script, not the community lattice estimator; the randomness bound (δ ≤ 2^-73 per conversation at the calibrated fold) assumes independent raw bits, and no test can detect a deterministic source that looks random; authentication needs an in-person meeting; every message needs the receiver online to make a fresh key; an attacker can force a key to expire with 8 junk envelopes; every machine must run `assess` (textbook, Section 5.5); Python cannot guarantee constant time or wipe every transient value; keys are large (module lattices would shrink them more than 100-fold).
+Proofs cover one conversation against an outsider in a game-based model, not an insider or a composable model, and nobody outside has checked them; attack costs come from our own run of the community lattice estimator (docs/PARAMETERS.md), not from an outside review; the randomness bound (δ ≤ 2^-73 per conversation at the calibrated fold) assumes independent raw bits, and no test can detect a deterministic source that looks random; authentication needs an in-person meeting; every message needs the receiver online to make a fresh key; an attacker can delay a key's genuine envelope by flooding it with junk, which the per-key rate limit drops cheaply but which also holds back the genuine envelope while the flood lasts (the key survives; the puzzle gate is meant to close this); every machine must run `assess` (textbook, Section 5.5); Python cannot guarantee constant time or wipe every transient value; keys are large (module lattices would shrink them more than 100-fold).

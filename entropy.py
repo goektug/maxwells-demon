@@ -17,7 +17,7 @@ import jitter
 Z = 2.576                       # 99% upper confidence bound, as in SP 800-90B
 TARGET_LOG2 = 64                # default target: delta <= 2^-64 per conversation
 FOLDS = (16, 24, 32, 40, 48, 56, 64)
-BITS_PER_CONVERSATION = 2 * 128 * 768 * 4 + 32 * (768 + 768 + 128) * 4 + 32 * 32 * 8   # 1,007,616
+BITS_PER_CONVERSATION = 2 * 128 * 768 * 4 + 64 * (768 + 768 + 128) * 4 + 64 * 16 * 8   # 1,220,608 (version 5: up to 64 blocks)
 H_FLOOR = 0.3                   # below this the source is treated as broken, whatever the fold
 QUICK_N = 1 << 18               # raw samples for the cheap re-check before every key
 QUICK_TOLERANCE = 0.05          # how far the re-check may fall below the calibrated value
