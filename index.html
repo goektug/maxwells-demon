@@ -154,7 +154,11 @@
 <main>
 <section aria-labelledby="how">
   <h2 id="how">How it works, step by step</h2>
-  <p class="column">A message travels from the sender to Maxwell's Demon in ten steps. The physics decides where each bit sits; a lattice problem keeps it secret; a pre-shared secret proves who is talking.</p>
+  <p class="column">A message travels from the sender to Maxwell's Demon in ten steps. A plain 1-bit encoding decides where each bit sits; a lattice problem keeps it secret; a pre-shared secret proves who is talking.</p>
+  <figure class="column" style="margin:1.5rem 0">
+    <img src="docs/system-model.png" width="3096" height="2110" style="width:100%;height:auto;border:1px solid #C6D0DA" alt="How a message travels in Maxwell's Demon version 5: setup once in person, the receiver's tagged one-time public key, the sender sealing and tagging, the receiver checking the outer tag before any lattice work, decrypting, checking and erasing; below, why it holds (plain LWE, one-time tags, the proof bound) and the puzzle experiment kept apart.">
+    <figcaption>The whole scheme on one page: who does what, the rule that the outer tag is checked first, and why it holds.</figcaption>
+  </figure>
   <ol class="steps">
     <li><div><strong>Meet once.</strong> <span class="who">Both sides.</span> Take home the same block of randomness, made from CPU timing noise. It is only ever used to prove who is talking.</div></li>
     <li class="demon"><div><strong>Fix the public matrix A.</strong> <span class="who">Maxwell's Demon.</span> Generate it once from physical noise and tag it with the pre-shared secret, so nobody can later swap in a matrix with a hidden trapdoor.</div></li>

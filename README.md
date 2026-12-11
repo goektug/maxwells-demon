@@ -8,6 +8,10 @@ Public-key encryption written from scratch in Python: plain **LWE** with n = 768
 > [!IMPORTANT]
 > **Scope today: a post-quantum channel for parties who share a key once.** Two sides exchange a pre-shared key over a channel no attacker can tamper with (in person, by QR code or USB stick, or when an app is installed), and afterwards communicate with one-time keys authenticated by it. That fits internal systems, your own devices, and an app talking to its own server. It is **not** yet a protocol for strangers, such as browsers visiting a website: that needs public-key authentication and chosen-ciphertext security without a pre-shared key. **Next, in this order:** the Fujisaki–Okamoto transform for chosen-ciphertext security, hash-based signatures for authenticating public keys, then a handshake. Each comes with its own proof before it is claimed. For website traffic today, use TLS 1.3 with the hybrid X25519MLKEM768 key exchange, which current browsers negotiate by default.
 
+![How a message travels in Maxwell's Demon version 5: setup once in person, the receiver's tagged one-time public key, the sender sealing and tagging, the receiver checking the outer tag before any lattice work, then decrypting, checking and erasing; below, why it holds and the puzzle experiment kept apart.](docs/system-model.png)
+
+*The whole scheme on one page: who does what, the rule that the outer tag is checked first, and why it holds.*
+
 **[Website](https://goektug.github.io/maxwells-demon/)** · **[Textbook with the proofs](docs/textbook.pdf)** · **[Full usage guide](docs/USAGE.md)**
 
 ---
