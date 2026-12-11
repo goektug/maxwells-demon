@@ -202,7 +202,7 @@
 
 <section aria-labelledby="attacks">
   <h2 id="attacks">What it stops</h2>
-  <p class="column">Every attack below was run against the code in this repository; all 21 checks pass.</p>
+  <p class="column">Every attack below was run against the code in this repository; all 23 checks pass.</p>
   <table>
     <thead><tr><th>Attack</th><th>Result</th></tr></thead>
     <tbody>
@@ -224,13 +224,13 @@
   <table>
     <tbody>
       <tr><th>Lattice</th><td>n = 768, q = 3329, noise in −2…2</td></tr>
-      <tr><th>Estimated attack cost</th><td>2<sup>180</sup> classical, 2<sup>163.5</sup> quantum (dual attack, the cheaper one; core-SVP method)</td></tr>
+      <tr><th>Estimated attack cost</th><td>about 2<sup>182</sup> classical and 2<sup>165</sup> quantum in the conservative core-SVP model; cheapest estimated attack (dual hybrid) about 2<sup>196</sup>. Our own run of the lattice estimator with 896 samples (<a href="docs/PARAMETERS.md">PARAMETERS.md</a>)</td></tr>
       <tr><th>Proofs</th><td>confidentiality from decision-LWE with an explicit bound; active attackers reduced to it by one-time tags</td></tr>
-      <tr><th>Forging a tag</th><td>at most 2<sup>−138</sup> per attempt, against any computer</td></tr>
-      <tr><th>Decryption failure</th><td>at most 2<sup>−62.5</sup> per envelope, and always detected</td></tr>
+      <tr><th>Forging a tag</th><td>at most 2<sup>−142.2</sup> per attempt for the largest envelope, against any computer; at most 2<sup>−125.2</sup> over a key's life</td></tr>
+      <tr><th>Decryption failure</th><td>at most 2<sup>−296.5</sup> per envelope, computed exactly, and always detected</td></tr>
       <tr><th>Randomness</th><td>measured on each machine by <code>mdemon.py assess</code>; 0.82 to 0.85 bits per raw bit on the test machine, about what a perfect coin scores on the same estimators; δ ≤ 2<sup>−73</sup> per conversation at the calibrated fold; 188 of 188 NIST SP 800-22 sub-tests passed</td></tr>
       <tr><th>Sizes</th><td>public key 147,493 bytes; envelope 6.8 to 87 kB; public matrix 1.2 MB</td></tr>
-      <tr><th>Speed</th><td>one-time key 7 s (physical randomness is slow); sealing 1 to 3 s; opening under 0.25 s</td></tr>
+      <tr><th>Speed</th><td>one-time key 7 s (physical randomness is slow); sealing 1 to 5 s; rejecting a junk envelope 27 to 333 ms</td></tr>
     </tbody>
   </table>
 </section>
@@ -380,12 +380,13 @@ function eaStep(c, L, Q, out, g0, g1) {
 <section aria-labelledby="limits">
   <h2 id="limits">What it is not, yet</h2>
   <ul class="limits">
-    <li>Reviewed. The proofs cover one conversation against an outsider, and nobody outside has checked them yet.</li>
-    <li>Independently costed. Both lattice attacks were estimated with our own script, not the community estimator.</li>
+    <li>Reviewed. The design was reviewed on the NIST PQC Forum, but nobody outside has checked the proofs yet. They cover many conversations against an outsider, not an insider.</li>
+    <li>Independently costed. The attack costs come from our own run of the community lattice estimator, not from an outside review.</li>
     <li>Free of meetings. Trust rests on a secret shared in person, used up at 96 bytes per conversation.</li>
-    <li>Immune to nuisance. An attacker can make a key expire by sending 8 junk envelopes.</li>
+    <li>Immune to nuisance. A flood of junk envelopes can hold back a key's genuine envelope while it lasts. The per-key rate limit drops the junk cheaply and the key survives.</li>
     <li>Impossible to fool. Every machine is assessed and re-checked before each key, but the bound assumes independent raw bits, and no test can catch a deterministic source that looks random.</li>
     <li>Hardened at the machine level. Python cannot promise constant time or wipe every short-lived value.</li>
+    <li>Machine-verified. The code is not checked against the spec by machine; Lean checks only the step counting in the proof.</li>
     <li>Small. Keys are about 125 times larger than those of the ML-KEM standard.</li>
   </ul>
 </section>

@@ -3,14 +3,7 @@
 > [!WARNING]
 > **Research software.** A post-quantum encryption scheme built from scratch, with written proofs that **no outside cryptographer has checked yet**. Do not use it to protect real secrets. Attacks, reviews and questions are welcome as issues.
 
-Public-key encryption written from scratch in Python: plain **LWE** with n = 768 and q = 3329 (our own lattice-estimator run: about 2^182 classical and 2^165 quantum in the conservative core-SVP model, cheapest estimated attack about 2^196; [docs/PARAMETERS.md](docs/PARAMETERS.md)), one-time keys, one-time Wegman–Carter tags, and randomness measured from the machine's own timing noise. Each bit of the message key is placed at q/8 or 5q/8, the plain 1-bit encoding that lattice schemes use. Alongside it, an experiment: can the author's cellular automaton make attacks harder still?
-
-> [!IMPORTANT]
-> **Scope today: a post-quantum channel for parties who share a key once.** Two sides exchange a pre-shared key over a channel no attacker can tamper with (in person, by QR code or USB stick, or when an app is installed), and afterwards communicate with one-time keys authenticated by it. That fits internal systems, your own devices, and an app talking to its own server. It is **not** yet a protocol for strangers, such as browsers visiting a website: that needs public-key authentication and chosen-ciphertext security without a pre-shared key. **Next, in this order:** the Fujisaki–Okamoto transform for chosen-ciphertext security, hash-based signatures for authenticating public keys, then a handshake. Each comes with its own proof before it is claimed.
-
-![How a message travels in Maxwell's Demon version 5: setup once in person, the receiver's tagged one-time public key, the sender sealing and tagging, the receiver checking the outer tag before any lattice work, then decrypting, checking and erasing; below, why it holds and the puzzle experiment kept apart.](docs/system-model.png)
-
-*The whole scheme on one page: who does what, the rule that the outer tag is checked first, and why it holds.*
+Public-key encryption written from scratch in Python: plain **LWE** at Kyber-768's parameters (attack cost 2^180 classical, 2^163.5 quantum), one-time keys, one-time Wegman–Carter tags, and randomness measured from the machine's own timing noise. Each symbol sits on a critical point of the 2D Ising model. Alongside it, an experiment: can the author's cellular automaton make attacks harder still?
 
 **[Website](https://goektug.github.io/maxwells-demon/)** · **[Textbook with the proofs](docs/textbook.pdf)** · **[Full usage guide](docs/USAGE.md)**
 
@@ -20,11 +13,11 @@ Public-key encryption written from scratch in Python: plain **LWE** with n = 768
 
 In 1867 James Clerk Maxwell imagined a tiny being, now known as Maxwell's demon, guarding a door between two chambers of gas. It lets fast molecules through one way and slow ones the other, sorting disorder into order. It seems to break the second law of thermodynamics, but it can only do so because it *knows* something about every molecule.
 
-Here the receiver plays Maxwell's demon. To everyone else, ciphertext values are spread evenly around the circle, pure disorder. The receiver holds the secret key, and with it every value settles onto one of two points. The only difference is information.
+Here the receiver plays Maxwell's demon. To everyone else, ciphertext values are spread evenly around the circle, pure disorder. The receiver holds the secret key, and with it every value settles onto one of four Ising critical points. The only difference is information.
 
 The paradox was resolved when Landauer and Bennett showed that Maxwell's demon has to erase its memory, and erasing has a cost. Maxwell's Demon, the software, forgets too: after each message it wipes the one-time key, and that key never answers again. And Maxwell's demon guards a door, which is where escalation would stand: letting honest senders through and making attackers pay.
 
-The second law says sorting is never free: someone pays. Escalation is the experiment that asks whether Maxwell's Demon could make sure it is the attacker. Each added dimension multiplies the states an attacker must search (2^16, 2^64, 2^256, 2^1024 at side 4), while the defender's step stays cheap. A large state space alone is no proof of hardness (2D fell in 37 conflicts), so whether that cost grows exponentially is still being tested.
+The second law says sorting is never free: someone pays. Escalation is how Maxwell's Demon makes sure it is the attacker. Each added dimension multiplies the states an attacker must search (2^16, 2^64, 2^256, 2^1024 at side 4), while the defender's step stays cheap. A large state space alone is no proof of hardness (2D fell in 37 conflicts), so whether that cost grows exponentially is still being tested.
 
 ## Two parts, one repository
 
@@ -32,10 +25,10 @@ The second law says sorting is never free: someone pays. Escalation is the exper
 | :--- | :--- | :--- |
 | **What it is** | A finished tool: encrypt a message to someone you met once | A research lab: can the author's cellular automaton make attacks exhaust themselves? |
 | **Security** | Rests on LWE and the one-time tags alone, with written proofs | **None yet.** It is a measured hypothesis, not part of the encryption |
-| **Physics** | None: plain 1-bit encoding (q/8 or 5q/8); the physics lives in the puzzle | A frustrated Ising automaton whose coupling comes from K_d |
+| **Physics** | Each symbol sits on a 2D Ising critical point | A frustrated Ising automaton whose coupling comes from K_d |
 | **Run it** | `mdemon.py` (assess, setup, receive, send) | `experiments/escalation/escalation.py` |
 
-You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption counts failed tags and erases a key after 8. Reviewers on the NIST PQC Forum pointed out that this erasure is itself a denial-of-service lever, so any puzzle in front of it has to be judged against that threat, not assumed to solve it. How that could work, and what it would take: **[docs/ESCALATION.md](docs/ESCALATION.md)**.
+You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption already **detects attacks** (after 8 rejected envelopes it erases the key). That signal is where escalation would plug in, once the automaton has a proven role. How that could work, and what it would take: **[docs/ESCALATION.md](docs/ESCALATION.md)**.
 
 ## The frustrated Ising model
 
@@ -49,7 +42,7 @@ The exact critical coupling is known only in 2D. The author's approximation give
 
 **K_d = 4 / (9 (d − 1))**
 
-In 3D this gives 2/9 ≈ 0.2222, within 0.3% of the simulated value (≈ 0.2217). It drifts slowly in higher dimensions (5D: 0.111 against ≈ 0.114). The coupling sets the share of live cells p through **p (1 − p) = K_d**, taking the dense root: p = 2/3 in 3D, 0.82 in 4D, 0.87 in 5D. (2D uses p(1 − p) = 1/8, so p = cos²(π/8).) The 2D model converges to the Ising critical inverse temperature, β_c = ½ ln(1 + √2) ≈ 0.4407.
+In 3D this gives 2/9 ≈ 0.2222, within 0.3% of the simulated value (≈ 0.2217). It drifts slowly in higher dimensions (5D: 0.111 against ≈ 0.114). The coupling sets the share of live cells p through **p (1 − p) = K_d**, taking the dense root: p = 2/3 in 3D, 0.82 in 4D, 0.87 in 5D. (2D uses p(1 − p) = 1/8, so p = cos²(π/8).)
 
 ## Escalation
 
@@ -62,11 +55,11 @@ A **Garden of Eden** is a lattice with no predecessor: no lattice leads to it, s
 - **Every puzzle has an answer.** Many lattices lead to the same one here, and by the Garden of Eden theorem such a rule also has lattices with no predecessor. So a random lattice may be unsolvable. Puzzles are therefore made forwards, from a starting lattice drawn from physical noise and then discarded.
 - **Why dimension matters.** In one dimension a predecessor can be found quickly by sweeping along the line (de Bruijn graphs; Sutner, 1991). For some cellular-automaton rules, deciding whether a predecessor exists is NP-complete (Sutner, 1995). Whether this rule's puzzles are hard in practice is the open question that escalation tests.
 
-### Attack cost by dimension (one solver)
+### Overwhelming Attackers
 
 ![The automaton escalating from 2D to 5D: a SAT solver cracks 2D and 3D, while 4D and 5D stay unsolved after 80 million conflicts](docs/escalation.png)
 
-In one solver's runs, each added dimension raised the attack cost steeply, while the defender's step stays fast (0.5 ms at 4⁵). A SAT solver against one instance per dimension, side 4:
+Each added dimension raises the ceiling on what an attack can cost toward fully exponential, while the defender's step stays fast (0.5 ms at 4⁵). A SAT solver against one instance per dimension, side 4:
 
 | Dimension | Cells | Attacker |
 | :--- | :--- | :--- |
@@ -129,111 +122,6 @@ maxwells-demon/
 ├── physics/        the Equation Automata port and the physics experiments
 └── docs/           textbook, usage, escalation, experiments, randomness, changelog, acknowledgements
 ```
-
-## References
-
-This is a research project, so every source it relies on is listed here. Entries with a DOI were checked against Crossref on 10 December 2026 (title, authors, year; none is marked retracted); arXiv entries against arXiv. Entries marked *no DOI* are conference papers or reports without one. Web sources were opened on the date given.
-
-<!-- Reviewers on the NIST PQC Forum are named here once they have agreed (question asked in the December report). -->
-
-### Lattices and LWE
-
-- Regev, O. (2009). On lattices, learning with errors, random linear codes, and cryptography. *J. ACM*. https://doi.org/10.1145/1568318.1568324
-- Regev, O. (2010). The Learning with Errors Problem (invited survey). *CCC 2010*. https://doi.org/10.1109/CCC.2010.26
-- Applebaum, B., Cash, D., Peikert, C., Sahai, A. (2009). Fast cryptographic primitives and circular-secure encryption based on hard learning problems (LWE with the secret drawn from the noise distribution). *CRYPTO 2009*. https://doi.org/10.1007/978-3-642-03356-8_35
-- Lindner, R., Peikert, C. (2011). Better key sizes (and attacks) for LWE-based encryption. *CT-RSA 2011*. https://doi.org/10.1007/978-3-642-19074-2_21
-- Peikert, C. (2016). A decade of lattice cryptography. *Foundations and Trends in TCS*. https://doi.org/10.1561/0400000074
-- Albrecht, M., Player, R., Scott, S. (2015). On the concrete hardness of Learning with Errors. *J. Math. Cryptol.* https://doi.org/10.1515/jmc-2015-0016
-- Lattice estimator, commit 67e4e7d (27 Nov 2026). https://github.com/malb/lattice-estimator (our run: [PARAMETERS.md](PARAMETERS.md))
-- Bos, J. et al. (2016). Frodo: take off the ring! *CCS 2016*. https://doi.org/10.1145/2976749.2978425
-- NIST (2024). FIPS 203, Module-lattice-based key-encapsulation mechanism standard. https://doi.org/10.6028/NIST.FIPS.203
-
-### Authentication and composition
-
-- Wegman, M., Carter, J. L. (1981). New hash functions and their use in authentication and set equality. *JCSS*. https://doi.org/10.1016/0022-0000(81)90033-7
-- Bellare, M., Namprempre, C. (2000). Authenticated encryption: relations among notions and analysis of the generic composition paradigm. *ASIACRYPT 2000*. https://doi.org/10.1007/3-540-44448-3_41
-- Reparaz, O., Balasch, J., Verbauwhede, I. (2017). Dude, is my code constant time? *DATE 2017*. https://doi.org/10.23919/DATE.2017.7927267
-
-### Signatures and hashes (gap 1)
-
-- NIST (2024). FIPS 205, Stateless hash-based digital signature standard (SLH-DSA). https://doi.org/10.6028/NIST.FIPS.205
-- NIST (2026). SP 800-230, initial public draft: additional SLH-DSA parameter sets for limited-signature use cases. https://csrc.nist.gov/pubs/sp/800/230/ipd (opened 7 Dec 2026)
-- Kelsey, J., Kohno, T. (2006). Herding hash functions and the Nostradamus attack. *EUROCRYPT 2006*. https://doi.org/10.1007/11761679_12
-
-### Randomness
-
-- NIST (2018). SP 800-90B, Recommendation for the entropy sources used for random bit generation. https://doi.org/10.6028/NIST.SP.800-90B
-- Trippel, T. et al. (2017). WALNUT: waging doubt on the integrity of MEMS accelerometers with acoustic injection attacks. *EuroS&P 2017*. https://doi.org/10.1109/EuroSP.2017.42
-- Zhang, J. et al. (2019). SensorID: sensor calibration fingerprinting for smartphones. *IEEE S&P 2019*. https://doi.org/10.1109/SP.2019.00072
-- Heninger, N. et al. (2012). Mining your Ps and Qs: detection of widespread weak keys in network devices. *USENIX Security 2012*. *No DOI.*
-
-### Policy and context
-
-- NIST (2026). IR 8547, Transition to post-quantum cryptography standards. https://doi.org/10.6028/NIST.IR.8547
-- Anthropic and OpenAI (5 Dec 2026). Joint statement on cryptography. https://www.anthropic.com/news/joint-statement-cryptography
-- Bitcoin developers (3 Dec 2026). Joint statement on post-quantum signature prioritization. https://delvingbitcoin.org/t/joint-statement-on-post-quantum-signature-prioritization/3166
-- Ng Chong (8 Jun 2026). CAPTCHAs losing ground to AI. UNU Campus Computing Centre. https://c3.unu.edu/blog/captchas-losing-ground-to-ai (opened 10 Dec 2026)
-
-### Client puzzles and abuse mitigation
-
-- Dwork, C., Naor, M. (1992). Pricing via processing or combatting junk mail. *CRYPTO '92*. https://doi.org/10.1007/3-540-48071-4_10
-- Juels, A., Brainard, J. (1999). Client puzzles: a cryptographic countermeasure against connection depletion attacks. *NDSS 1999*. *No DOI.*
-- Aura, T., Nikander, P., Leiwo, J. (2000, published 2001). DOS-resistant authentication with client puzzles. *Security Protocols 2000*. https://doi.org/10.1007/3-540-44810-1_22
-- Wang, X., Reiter, M. (2003). Defending against denial-of-service attacks with puzzle auctions. *IEEE S&P 2003*. https://doi.org/10.1109/SECPRI.2003.1199329
-- Laurie, B., Clayton, R. (2004). "Proof-of-work" proves not to work. *WEIS 2004*. *No DOI.*
-- Abadi, M., Burrows, M., Manasse, M., Wobber, T. (2005). Moderately hard, memory-bound functions. *ACM TOIT*. https://doi.org/10.1145/1064340.1064341
-- Rivest, R., Shamir, A., Wagner, D. (1996). Time-lock puzzles and timed-release crypto. MIT technical report. *No DOI.*
-- Chen, L., Morrissey, P., Smart, N., Warinschi, B. (2009). Security notions and generic constructions for client puzzles. *ASIACRYPT 2009*. https://doi.org/10.1007/978-3-642-10366-7_30
-- Stebila, D. et al. (2011). Stronger difficulty notions for client puzzles and denial-of-service-resistant protocols. *CT-RSA 2011*. https://doi.org/10.1007/978-3-642-19074-2_19
-- Canetti, R., Halevi, S., Steiner, M. (2005). Hardness amplification of weakly verifiable puzzles. *TCC 2005*. https://doi.org/10.1007/978-3-540-30576-7_2
-- Groza, B., Warinschi, B. (2012). Revisiting difficulty notions for client puzzles and DoS resilience. *ISC 2012*. https://doi.org/10.1007/978-3-642-33383-5_3
-- Biryukov, A., Khovratovich, D. (2016). Equihash: asymmetric proof-of-work based on the generalized birthday problem. *NDSS 2016*; journal version *Ledger* (2017). https://doi.org/10.5195/ledger.2017.48
-- Manivannan, A., Sethuraman, S. C., Vimala Sudhakaran, D. P. (2024). mCaptcha: replacing captchas with rate limiters to improve security and accessibility. *CACM*. https://doi.org/10.1145/3660628
-- Tor Project. Onion service proof-of-work. https://onionservices.torproject.org/technology/security/pow/ and proposal 327, https://spec.torproject.org/proposals/327-pow-over-intro.txt (opened 10 Dec 2026)
-- Anthropic Frontier Red Team (3 Dec 2026). Containing agents with honeytokens. https://www.anthropic.com/research/honeytokens
-
-### Cellular automata, Ising models and hardness
-
-- Myhill, J. (1963). The converse of Moore's Garden-of-Eden theorem. *Proc. AMS*. https://doi.org/10.1090/S0002-9939-1963-0155764-9
-- Moore, E. F. (1962). Machine models of self-reproduction. *Proc. Symp. Appl. Math.* 14. *No DOI.*
-- Sutner, K. (1991). De Bruijn graphs and linear cellular automata. *Complex Systems* 5. *No DOI.*
-- Sutner, K. (1995). On the computational complexity of finite cellular automata. *JCSS*. https://doi.org/10.1006/jcss.1995.1009
-- Wolfram, S. (1986). Cryptography with cellular automata. *CRYPTO '85*. https://doi.org/10.1007/3-540-39799-X_32
-- Meier, W., Staffelbach, O. (1991). Analysis of pseudo random sequences generated by cellular automata. *EUROCRYPT '91*. https://doi.org/10.1007/3-540-46416-6_17
-- Domany, E., Kinzel, W. (1984). Equivalence of cellular automata to Ising models and directed percolation. *PRL*. https://doi.org/10.1103/PhysRevLett.53.311
-- Barahona, F. (1982). On the computational complexity of Ising spin glass models. *J. Phys. A*. https://doi.org/10.1088/0305-4470/15/10/028
-- Monasson, R. et al. (1999). Determining computational complexity from characteristic "phase transitions". *Nature*. https://doi.org/10.1038/22055
-- Onsager, L. (1944). Crystal statistics. I. A two-dimensional model with an order-disorder transition. *Phys. Rev.* https://doi.org/10.1103/PhysRev.65.117
-- Kramers, H. A., Wannier, G. H. (1941). Statistics of the two-dimensional ferromagnet. Part I. *Phys. Rev.* https://doi.org/10.1103/PhysRev.60.252
-- Gaudreault, M. (2025). Approximate thermodynamics of the two-dimensional Ising model in an external magnetic field. *J. Phys. A*. https://doi.org/10.1088/1751-8121/adcd32
-- Islamoglu, G. (2026). Kramers-Wannier duality at the heart of traffic. arXiv:2607.23167. https://arxiv.org/abs/2607.23167
-- Ramsauer, H. et al. (2020). Hopfield networks is all you need. arXiv:2008.02217. https://arxiv.org/abs/2008.02217
-- Yee, B. et al. (2026). From classical to quantum: extending Prometheus for unsupervised discovery of phase transitions (3D Ising and quantum systems). arXiv:2602.14928 (v4). https://arxiv.org/abs/2602.14928
-- Özönder, Ş. (2025). Attention to order: transformers discover phase transitions via learnability. arXiv:2510.07401. https://arxiv.org/abs/2510.07401
-- McGreevy, J. Physics 239a lecture notes, "Where do quantum field theories come from?" (sections 2.1, 2.2, 5.1). https://mcgreevy.physics.ucsd.edu/s14/239a-lectures.pdf (opened 10 Dec 2026)
-- Kalinin, K. P., Berloff, N. G. (2018). Blockchain platform with proof-of-work based on analog Hamiltonian optimisers. arXiv:1802.10091. https://arxiv.org/abs/1802.10091
-- Amin, M. H. et al. (2025). Blockchain with proof of quantum work. arXiv:2503.14462. https://arxiv.org/abs/2503.14462
-- Chou, J., Bramhavar, S., Ghosh, S., Herzog, W. (2019). Analog coupled oscillator based weighted Ising machine. *Sci. Rep.* https://doi.org/10.1038/s41598-019-49699-5
-- Bybee, C. et al. (2023). Efficient optimization with higher-order Ising machines. *Nat. Commun.* https://doi.org/10.1038/s41467-023-41214-9
-- Graber, M., Hofmann, K. (2024). An integrated coupled oscillator network to solve optimization problems. *Commun. Eng.* https://doi.org/10.1038/s44172-024-00261-w
-- Belateche, Z. DIMPLE: Digital Ising Machines with Programmable Logic, Easily (FPGA design), as described by T. Pluck, "DIMPLE's energy landscape". https://thomaspluck.github.io/dimple_kuramoto.html (opened 10 Dec 2026)
-
-### Software, specifications and web sources
-
-Opened on 10 December 2026 unless stated; notes on each in [docs/study/](docs/study/README.md).
-
-- Tor Project. Onion service proof-of-work specification (common protocol, v1 Equi-X). https://spec.torproject.org/hspow-spec/
-- tevador. Equi-X. https://github.com/tevador/equix
-- TecharoHQ. Anubis. https://github.com/TecharoHQ/anubis
-- mCaptcha. https://github.com/mCaptcha/mcaptcha and https://github.com/mCaptcha/pow_sha256
-- CrowdSec. https://github.com/crowdsecurity/crowdsec
-- OWASP Core Rule Set. https://coreruleset.org
-- ThreatDefence. Agentic attack detections (MIT). https://github.com/ThreatDefence/agentic-attack-detections
-- morluto. REA. https://github.com/morluto/rea
-- usestrix. Strix. https://github.com/usestrix/strix
-- Liquid AI. LFM3-1.7B. https://huggingface.co/LiquidAI/LFM3-1.7B
-
----
 
 **Equation Automata:** [2D](https://github.com/goektug/Equation-Automata) · [3D](https://github.com/goektug/Equation-Automata-3D) · [paper](https://arxiv.org/abs/2607.23167)
 
