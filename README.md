@@ -8,6 +8,12 @@ Public-key encryption written from scratch in Python: plain **LWE** with n = 768
 > [!IMPORTANT]
 > **Scope today: a post-quantum channel for parties who share a key once.** Two sides exchange a pre-shared key over a channel no attacker can tamper with (in person, by QR code or USB stick, or when an app is installed), and afterwards communicate with one-time keys authenticated by it. That fits internal systems, your own devices, and an app talking to its own server. It is **not** yet a protocol for strangers, such as browsers visiting a website: that needs public-key authentication and chosen-ciphertext security without a pre-shared key. **Next, in this order:** the Fujisaki–Okamoto transform for chosen-ciphertext security, hash-based signatures for authenticating public keys, then a handshake. Each comes with its own proof before it is claimed.
 
+> [!NOTE]
+> **Open questions.** Answers, pointers to papers and attacks are welcome as issues.
+> 1. **Size.** The public key is 147 kB and an envelope 6.8 to 87 kB, far more than one network packet. How would you shrink them within plain LWE and without outside primitives: compressing ciphertexts, fewer samples or rows, other parameters, or only by moving to structured lattices?
+> 2. **The next stage.** The Fujisaki–Okamoto transform and hash-based signatures both rest on a hash function, and this project builds everything from scratch. Build a hash, or use constructions that avoid one?
+> 3. **The proof.** Many conversations share one public matrix, and the proven loss is 192 times the number of conversations. Can that bound be tightened?
+
 ![How a message travels in Maxwell's Demon version 5: setup once in person, the receiver's tagged one-time public key, the sender sealing and tagging, the receiver checking the outer tag before any lattice work, then decrypting, checking and erasing; below, why it holds and the puzzle experiment kept apart.](docs/system-model.png)
 
 *The whole scheme on one page: who does what, the rule that the outer tag is checked first, and why it holds.*
