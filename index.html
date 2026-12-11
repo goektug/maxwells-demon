@@ -494,7 +494,7 @@ document.querySelectorAll('.magnify').forEach(function (a) {
     if (e.pointerType !== 'mouse') return;
     var r = img.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (x < 0 || y < 0 || x > r.width || y > r.height) { hide(); return; }
-    var z = Math.max(2, (img.naturalWidth || 3096) / r.width * 0.8), h = lens.offsetWidth / 2;
+    var z = Math.max(1.25, (img.naturalWidth || 3096) / r.width * 0.4), h = lens.offsetWidth / 2;
     lens.style.left = (img.offsetLeft + x - h) + 'px';
     lens.style.top = (img.offsetTop + y - h) + 'px';
     lens.style.backgroundSize = (r.width * z) + 'px ' + (r.height * z) + 'px';
