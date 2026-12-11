@@ -129,6 +129,10 @@
     ol.steps li { grid-template-columns: 2.25rem 1fr; }
   }
   @media (prefers-reduced-motion: reduce) { .dot { transition: none; } }
+  .magnify { position: relative; display: block; cursor: zoom-in; }
+  .magnify .lens { position: absolute; width: 280px; height: 280px; border-radius: 50%; border: 2px solid #8494A6; background-color: #fff; background-repeat: no-repeat; pointer-events: none; opacity: 0; transition: opacity .12s; box-shadow: 0 2px 12px rgba(0,0,0,.25); }
+  @media (hover: none) { .magnify .lens { display: none; } }
+  .magnify-hint { font-size: 0.9rem; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -156,8 +160,8 @@
   <h2 id="how">How it works, step by step</h2>
   <p class="column">A message travels from the sender to Maxwell's Demon in ten steps. A plain 1-bit encoding decides where each bit sits; a lattice problem keeps it secret; a pre-shared secret proves who is talking.</p>
   <figure class="column" style="margin:1.5rem 0">
-    <img src="docs/system-model.png" width="3096" height="2110" style="width:100%;height:auto;border:1px solid #C6D0DA" alt="How a message travels in Maxwell's Demon version 5: setup once in person, the receiver's tagged one-time public key, the sender sealing and tagging, the receiver checking the outer tag before any lattice work, decrypting, checking and erasing; below, why it holds (plain LWE, one-time tags, the proof bound) and the puzzle experiment kept apart.">
-    <figcaption>The whole scheme on one page: who does what, the rule that the outer tag is checked first, and why it holds.</figcaption>
+    <a class="magnify" href="docs/system-model.png" target="_blank" rel="noopener"><img src="docs/system-model.png" width="3096" height="2110" style="width:100%;height:auto;border:1px solid #C6D0DA" alt="How a message travels in Maxwell's Demon version 5: setup once in person, the receiver's tagged one-time public key, the sender sealing and tagging, the receiver checking the outer tag before any lattice work, decrypting, checking and erasing; below, why it holds (plain LWE, one-time tags, the proof bound) and the puzzle experiment kept apart."><span class="lens" aria-hidden="true"></span></a>
+    <figcaption>The whole scheme on one page: who does what, the rule that the outer tag is checked first, and why it holds. <span class="magnify-hint">Hover to magnify; click or tap to open it full size.</span></figcaption>
   </figure>
   <ol class="steps">
     <li><div><strong>Meet once.</strong> <span class="who">Both sides.</span> Take home the same block of randomness, made from CPU timing noise. It is only ever used to prove who is talking.</div></li>
@@ -480,6 +484,25 @@ function eaStep(c, L, Q, out, g0, g1) {
     if (tall !== wasTall) { wasTall = tall; clearTimeout(timer); build(); }
   });
 })();
+</script>
+<script>
+document.querySelectorAll('.magnify').forEach(function (a) {
+  var img = a.querySelector('img'), lens = a.querySelector('.lens');
+  lens.style.backgroundImage = 'url(' + img.getAttribute('src') + ')';
+  function hide() { lens.style.opacity = 0; }
+  a.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    var r = img.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) { hide(); return; }
+    var z = Math.max(2, (img.naturalWidth || 3096) / r.width * 0.8), h = lens.offsetWidth / 2;
+    lens.style.left = (img.offsetLeft + x - h) + 'px';
+    lens.style.top = (img.offsetTop + y - h) + 'px';
+    lens.style.backgroundSize = (r.width * z) + 'px ' + (r.height * z) + 'px';
+    lens.style.backgroundPosition = (h - x * z) + 'px ' + (h - y * z) + 'px';
+    lens.style.opacity = 1;
+  });
+  a.addEventListener('pointerleave', hide);
+});
 </script>
 </body>
 </html>
