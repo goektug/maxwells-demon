@@ -246,4 +246,4 @@ Opened on 10 December 2026 unless stated; notes on each in [docs/study/](docs/st
 
 **Equation Automata:** [2D](https://github.com/goektug/Equation-Automata) · [3D](https://github.com/goektug/Equation-Automata-3D) · [paper](https://arxiv.org/abs/2607.23167)
 
-Göktuğ İslamoğlu. Built with Claude Opus 5.5 (Anthropic), reviewed by Mistral AI's Le Chat ([acknowledgements](docs/ACKNOWLEDGEMENTS.md), [changelog](docs/CHANGELOG.md)).
+Göktuğ İslamoğlu. Built with Claude Opus 5.5 (Anthropic), with feedback from Mistral AI's Le Chat ([acknowledgements](docs/ACKNOWLEDGEMENTS.md), [changelog](docs/CHANGELOG.md)).

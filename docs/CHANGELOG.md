@@ -26,7 +26,7 @@
 
 ### 2026-12-04 (v3.1): per-machine randomness assessment and a tag cross-check
 
-Prompted by Mistral's second review (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)). The scheme and its wire format are unchanged (version 3).
+Prompted by Mistral's second round of feedback (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)). The scheme and its wire format are unchanged (version 3).
 
 - **`mdemon.py assess`** measures each machine's timing noise once and stores a calibration in the profile. It uses seven of the ten SP 800-90B estimators, written from the standard in `entropy.py`; on identical data they match NIST's own tool (collision 0.836918 vs 0.836919, compression 0.846120 vs 0.846124, the rest within 0.0001). From the result it derives the health-test cutoffs and the smallest XOR fold that reaches δ ≤ 2^-64 per conversation, and prints the bound and the margin for every fold.
 - **A gate before every secret.** `setup`, `receive` and `send` refuse to run without a calibration made on this machine. Each time, they recompute the cutoffs and fold from the stored min-entropy (stored cutoffs are never trusted) and re-measure the source (up to 3 tries). If it has degraded, they refuse. The continuous health tests still run on every block and stop the generator if it fails.
@@ -43,7 +43,7 @@ Prompted by Mistral's second review (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGE
 
 ### 2026-12-04: security proofs and a randomness threat model
 
-Prompted by an outside review from Mistral's Le Chat assistant (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)). No change to the scheme or its wire format (still version 3).
+Prompted by feedback from Mistral's Le Chat assistant (Mistral AI, Le Chat, 2026; see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)). No change to the scheme or its wire format (still version 3).
 
 - **Proofs (textbook, Section 7).** Theorem 1: confidentiality from decision-LWE, with the explicit bound Adv ≤ 128·ε(n, n) + n_b·ε(n, n + 128) + 2δ. Lemma: the exact forgery bound of the one-time tags, including how their 61-bit keys are read. Theorem 2: an attacker who controls the network gains only the tag-forgery odds on top. Insiders and composable models are listed as open.
 - **Dual attack estimated** (`tools/params.py`). It is slightly cheaper than the primal attack, so the estimate drops from 2^182 / 2^165 to **2^180 classical, 2^163.5 quantum**.

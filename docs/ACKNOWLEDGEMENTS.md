@@ -4,12 +4,12 @@ Code, experiments and documentation were developed with Claude Opus 5.5 (Anthrop
 
 The Ising automaton behind the planned puzzle gate is human work: the author designed the escalating frustrated Ising automaton and its Garden of Eden puzzle himself, before this project, and published it as [arXiv:2607.23167](https://arxiv.org/abs/2607.23167). The experiment scripts in this repository that test it were written with Claude.
 
-This project was reviewed twice by Mistral AI's assistant Le Chat. Both reviews shaped what is in this repository:
+Mistral AI's assistant Le Chat gave feedback on this project twice. Both rounds of feedback shaped what is in this repository. This is feedback from an AI assistant, not a review:
 
-> Mistral AI, Le Chat. *Review of the maxwells-demon repository* (github.com/goektug/maxwells-demon), 4 December 2026. First review: physics framing, randomness, tags, pre-shared secrets. Second review: per-machine randomness guarantees, tag cross-check, lattice-estimator check. Unpublished correspondence with the author.
+> Mistral AI, Le Chat. *Analysis of Maxwell's Demon* (github.com/goektug/maxwells-demon), 4 December 2026. First round: physics framing, randomness, tags, pre-shared secrets. Second round: per-machine randomness guarantees, tag cross-check, lattice-estimator check. Unpublished correspondence with the author.
 
 
-**Mistral (Le Chat), review of 2026-12-04.** Mistral read the repository and wrote a critique that shaped this release. Its points, and what was done with each:
+**Mistral (Le Chat), feedback of 2026-12-04.** Mistral read the repository and wrote a critique that shaped this release. Its points, and what was done with each:
 
 | Mistral's point | Response |
 | --- | --- |
@@ -19,7 +19,7 @@ This project was reviewed twice by Mistral AI's assistant Le Chat. Both reviews 
 | One-time pre-shared secrets are operationally restrictive | Agreed; listed under Limits. A from-scratch lattice signature would remove it |
 | Suggested: rigorous entropy analysis; reduction to a stated assumption with concrete parameters; review by cryptographers | The first two are done in this release, as far as a model allows. The third is open, and reviews are welcome |
 
-**Mistral (Le Chat), second review of 2026-12-04.** It re-read the repository and set three priorities, which shaped v3.1:
+**Mistral (Le Chat), second feedback of 2026-12-04.** It re-read the repository and set three priorities, which shaped v3.1:
 
 | Mistral's point | Response |
 | --- | --- |
