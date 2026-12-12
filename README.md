@@ -140,7 +140,7 @@ maxwells-demon/
 
 ## References
 
-This is a research project, so every source it relies on is listed here. Entries with a DOI were checked against Crossref on 10 December 2026 (title, authors, year; none is marked retracted); arXiv entries against arXiv. Entries marked *no DOI* are conference papers or reports without one. Web sources were opened on the date given.
+This is a research project, so every source it relies on is listed here. Entries with a DOI were checked against Crossref (title, authors, year; none is marked retracted); arXiv entries against arXiv. Entries marked *no DOI* are conference papers or reports without one.
 
 <!-- People who gave feedback are named here only once they have agreed. -->
 
@@ -152,7 +152,7 @@ This is a research project, so every source it relies on is listed here. Entries
 - Lindner, R., Peikert, C. (2011). Better key sizes (and attacks) for LWE-based encryption. *CT-RSA 2011*. https://doi.org/10.1007/978-3-642-19074-2_21
 - Peikert, C. (2016). A decade of lattice cryptography. *Foundations and Trends in TCS*. https://doi.org/10.1561/0400000074
 - Albrecht, M., Player, R., Scott, S. (2015). On the concrete hardness of Learning with Errors. *J. Math. Cryptol.* https://doi.org/10.1515/jmc-2015-0016
-- Lattice estimator, commit 67e4e7d (27 Nov 2026). https://github.com/malb/lattice-estimator (our run: [docs/PARAMETERS.md](docs/PARAMETERS.md))
+- Lattice estimator, commit 67e4e7d. https://github.com/malb/lattice-estimator (our run: [docs/PARAMETERS.md](docs/PARAMETERS.md))
 - Bos, J. et al. (2016). Frodo: take off the ring! *CCS 2016*. https://doi.org/10.1145/2976749.2978425
 - NIST (2024). FIPS 203, Module-lattice-based key-encapsulation mechanism standard. https://doi.org/10.6028/NIST.FIPS.203
 
@@ -165,7 +165,7 @@ This is a research project, so every source it relies on is listed here. Entries
 ### Signatures and hashes (gap 1)
 
 - NIST (2024). FIPS 205, Stateless hash-based digital signature standard (SLH-DSA). https://doi.org/10.6028/NIST.FIPS.205
-- NIST (2026). SP 800-230, initial public draft: additional SLH-DSA parameter sets for limited-signature use cases. https://csrc.nist.gov/pubs/sp/800/230/ipd (opened 7 Dec 2026)
+- NIST (2026). SP 800-230, initial public draft: additional SLH-DSA parameter sets for limited-signature use cases. https://csrc.nist.gov/pubs/sp/800/230/ipd
 - Kelsey, J., Kohno, T. (2006). Herding hash functions and the Nostradamus attack. *EUROCRYPT 2006*. https://doi.org/10.1007/11761679_12
 
 ### Randomness
@@ -178,9 +178,9 @@ This is a research project, so every source it relies on is listed here. Entries
 ### Policy and context
 
 - NIST (2026). IR 8547, Transition to post-quantum cryptography standards. https://doi.org/10.6028/NIST.IR.8547
-- Anthropic and OpenAI (5 Dec 2026). Joint statement on cryptography. https://www.anthropic.com/news/joint-statement-cryptography
-- Bitcoin developers (3 Dec 2026). Joint statement on post-quantum signature prioritization. https://delvingbitcoin.org/t/joint-statement-on-post-quantum-signature-prioritization/3166
-- Ng Chong (8 Jun 2026). CAPTCHAs losing ground to AI. UNU Campus Computing Centre. https://c3.unu.edu/blog/captchas-losing-ground-to-ai (opened 10 Dec 2026)
+- Anthropic and OpenAI (2026). Joint statement on cryptography. https://www.anthropic.com/news/joint-statement-cryptography
+- Bitcoin developers (2026). Joint statement on post-quantum signature prioritization. https://delvingbitcoin.org/t/joint-statement-on-post-quantum-signature-prioritization/3166
+- Ng Chong (2026). CAPTCHAs losing ground to AI. UNU Campus Computing Centre. https://c3.unu.edu/blog/captchas-losing-ground-to-ai
 
 ### Client puzzles and abuse mitigation
 
@@ -198,8 +198,8 @@ This is a research project, so every source it relies on is listed here. Entries
 - Groza, B., Warinschi, B. (2012). Revisiting difficulty notions for client puzzles and DoS resilience. *ISC 2012*. https://doi.org/10.1007/978-3-642-33383-5_3
 - Biryukov, A., Khovratovich, D. (2016). Equihash: asymmetric proof-of-work based on the generalized birthday problem. *NDSS 2016*; journal version *Ledger* (2017). https://doi.org/10.5195/ledger.2017.48
 - Manivannan, A., Sethuraman, S. C., Vimala Sudhakaran, D. P. (2024). mCaptcha: replacing captchas with rate limiters to improve security and accessibility. *CACM*. https://doi.org/10.1145/3660628
-- Tor Project. Onion service proof-of-work. https://onionservices.torproject.org/technology/security/pow/ and proposal 327, https://spec.torproject.org/proposals/327-pow-over-intro.txt (opened 10 Dec 2026)
-- Anthropic Frontier Red Team (3 Dec 2026). Containing agents with honeytokens. https://www.anthropic.com/research/honeytokens
+- Tor Project. Onion service proof-of-work. https://onionservices.torproject.org/technology/security/pow/ and proposal 327, https://spec.torproject.org/proposals/327-pow-over-intro.txt
+- Anthropic Frontier Red Team (2026). Containing agents with honeytokens. https://www.anthropic.com/research/honeytokens
 
 ### Cellular automata, Ising models and hardness
 
@@ -219,17 +219,17 @@ This is a research project, so every source it relies on is listed here. Entries
 - Ramsauer, H. et al. (2020). Hopfield networks is all you need. arXiv:2008.02217. https://arxiv.org/abs/2008.02217
 - Yee, B. et al. (2026). From classical to quantum: extending Prometheus for unsupervised discovery of phase transitions (3D Ising and quantum systems). arXiv:2602.14928 (v4). https://arxiv.org/abs/2602.14928
 - Özönder, Ş. (2025). Attention to order: transformers discover phase transitions via learnability. arXiv:2510.07401. https://arxiv.org/abs/2510.07401
-- McGreevy, J. Physics 239a lecture notes, "Where do quantum field theories come from?" (sections 2.1, 2.2, 5.1). https://mcgreevy.physics.ucsd.edu/s14/239a-lectures.pdf (opened 10 Dec 2026)
+- McGreevy, J. Physics 239a lecture notes, "Where do quantum field theories come from?" (sections 2.1, 2.2, 5.1). https://mcgreevy.physics.ucsd.edu/s14/239a-lectures.pdf
 - Kalinin, K. P., Berloff, N. G. (2018). Blockchain platform with proof-of-work based on analog Hamiltonian optimisers. arXiv:1802.10091. https://arxiv.org/abs/1802.10091
 - Amin, M. H. et al. (2025). Blockchain with proof of quantum work. arXiv:2503.14462. https://arxiv.org/abs/2503.14462
 - Chou, J., Bramhavar, S., Ghosh, S., Herzog, W. (2019). Analog coupled oscillator based weighted Ising machine. *Sci. Rep.* https://doi.org/10.1038/s41598-019-49699-5
 - Bybee, C. et al. (2023). Efficient optimization with higher-order Ising machines. *Nat. Commun.* https://doi.org/10.1038/s41467-023-41214-9
 - Graber, M., Hofmann, K. (2024). An integrated coupled oscillator network to solve optimization problems. *Commun. Eng.* https://doi.org/10.1038/s44172-024-00261-w
-- Belateche, Z. DIMPLE: Digital Ising Machines with Programmable Logic, Easily (FPGA design), as described by T. Pluck, "DIMPLE's energy landscape". https://thomaspluck.github.io/dimple_kuramoto.html (opened 10 Dec 2026)
+- Belateche, Z. DIMPLE: Digital Ising Machines with Programmable Logic, Easily (FPGA design), as described by T. Pluck, "DIMPLE's energy landscape". https://thomaspluck.github.io/dimple_kuramoto.html
 
 ### Software, specifications and web sources
 
-Opened on 10 December 2026 unless stated; notes on each in [docs/study/](docs/study/README.md).
+Notes on each in [docs/study/](docs/study/README.md).
 
 - Tor Project. Onion service proof-of-work specification (common protocol, v1 Equi-X). https://spec.torproject.org/hspow-spec/
 - tevador. Equi-X. https://github.com/tevador/equix
@@ -241,7 +241,7 @@ Opened on 10 December 2026 unless stated; notes on each in [docs/study/](docs/st
 - morluto. REA. https://github.com/morluto/rea
 - usestrix. Strix. https://github.com/usestrix/strix
 - Liquid AI. LFM3-1.7B. https://huggingface.co/LiquidAI/LFM3-1.7B
-- Qwen team (Alibaba). Qwen4-35B-A3B, Apache 2.0; run locally in Unsloth's UD-Q3_K_XL quantization as the model behind Strix (used 12 December 2026). https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF and https://unsloth.ai/docs/models/qwen4
+- Qwen team (Alibaba). Qwen4-35B-A3B, Apache 2.0; run locally in Unsloth's UD-Q3_K_XL quantization as the model behind Strix. https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF and https://unsloth.ai/docs/models/qwen4
 - ggml-org. llama.cpp (llama-server, built from source). https://github.com/ggml-org/llama.cpp
 - Ollama. https://ollama.com
 
