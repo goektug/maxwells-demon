@@ -65,6 +65,11 @@
     font-size: 1rem;
     margin: 0 0 1.75rem;
   }
+  .questions { max-width: 44rem; margin: 0 0 1.75rem; font-size: 1rem; }
+  .questions h2 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+  .questions ol { margin: 0 0 0.5rem; padding-left: 1.4rem; }
+  .questions li { margin: 0 0 0.4rem; }
+  .questions p { margin: 0; color: var(--muted); }
   .links { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin: 0; padding: 0; list-style: none; font-size: 1.0625rem; }
 
   /* the box */
@@ -141,7 +146,16 @@
 <header class="hero">
   <h1>Maxwell's Demon</h1>
   <p class="lede">A post-quantum encryption scheme built from scratch, on plain LWE, with an experimental Ising-automaton puzzle beside it.</p>
-  <p class="status">Research prototype. Nobody outside its development has reviewed it yet: please attack it, and do not protect real data with it.</p>
+  <p class="status">Research prototype. The design was reviewed on the NIST PQC Forum; nobody outside has checked the proofs yet. Please attack it, and do not protect real data with it.</p>
+  <section class="questions" aria-labelledby="open-questions">
+    <h2 id="open-questions">Open questions</h2>
+    <ol>
+      <li><strong>Size.</strong> The public key is 147 kB and an envelope 6.8 to 87 kB, far more than one network packet. How would you shrink them within plain LWE and without outside primitives: compressing ciphertexts, fewer samples or rows, other parameters, or only by moving to structured lattices?</li>
+      <li><strong>The next stage.</strong> The Fujisaki–Okamoto transform and hash-based signatures both rest on a hash function, and this project builds everything from scratch. Build a hash, or use constructions that avoid one?</li>
+      <li><strong>The proof.</strong> Many conversations share one public matrix, and the proven loss is 192 times the number of conversations. Can that bound be tightened?</li>
+    </ol>
+    <p>Answers, pointers to papers and attacks are welcome as <a href="https://github.com/goektug/maxwells-demon/issues">issues on GitHub</a>.</p>
+  </section>
   <ul class="links">
     <li><a href="https://github.com/goektug/maxwells-demon">Source code on GitHub</a></li>
     <li><a href="docs/textbook.pdf">Read the textbook (PDF)</a></li>
@@ -258,6 +272,7 @@ python3 mdemon.py receive --profile ~/maxwell --key-out key.bin --envelope-in en
 # sender: seal the message with that key
 python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt --envelope-out envelope.bin</code></pre>
   <p class="column">Only <code>key.bin</code> and <code>envelope.bin</code> travel. The pre-shared secret moves once, in person, and the journal never leaves its machine. The README has the full rules.</p>
+  <p class="column">It is meant against <em>harvest now, decrypt later</em>: traffic recorded today should stay confidential against a later quantum attacker who never held the pre-shared key, as long as LWE is hard at these parameters. The proofs for this are written but not yet checked by anyone outside the project. The key exchange itself is outside the scheme: done in person, or by QR code from the server's own screen, it leaves nothing to record.</p>
   <h3>What is in the repository</h3>
   <table>
     <tbody>
@@ -389,6 +404,7 @@ function eaStep(c, L, Q, out, g0, g1) {
     <li>Machine-verified. The code is not checked against the spec by machine; Lean checks only the step counting in the proof.</li>
     <li>Small. Keys are about 125 times larger than those of the ML-KEM standard.</li>
   </ul>
+  <p class="column"><strong>Where it is going.</strong> In the future we aim to make this a small, open, self-hosted toolkit for people who run their own servers: a private post-quantum channel plus a gate against denial of service, with its limits stated plainly. The gate joins only if tests against distributed attackers show it helps.</p>
 </section>
 </main>
 

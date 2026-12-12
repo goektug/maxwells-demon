@@ -75,21 +75,22 @@ The scheme claims to stop an attacker who records traffic now and has a quantum 
 
 | Attacker | Covered | Why |
 | --- | --- | --- |
-| Records everything, attacks later with a quantum computer | Yes | Stage 1 and 2 reduce to LWE, believed hard for quantum attackers |
-| Modifies, replays or forges envelopes without the pre-shared key | Yes | One-time Wegman–Carter tags, at most 8 tries per key |
+| Records everything, attacks later with a quantum computer, never holds the pre-shared key | Yes | Stages 1 and 2 reduce to LWE, believed hard for quantum attackers; core-SVP about 2^165.4 quantum ([PARAMETERS.md](PARAMETERS.md)) |
+| Modifies, replays or forges envelopes without the pre-shared key | Yes | One-time Wegman–Carter tags; per-key rate limit (8 at once, then 1 per second) and at most 2^17 failed tags per key, so forgery stays below 2^-125.2 per key |
 | Swaps the public matrix A for a trapdoored one | Yes | A carries the setup-key tag |
-| Floods a key with junk to erase it | No | Availability only; 8 bad tags erase the key (gap 6, fixed by Phase 4's puzzle gate) |
+| Floods a key with junk | No | Availability only. The rate limit drops junk before the tag check and the key survives, but a sustained flood can hold back genuine envelopes. A puzzle gate is planned; it must be measured against distributed attackers before any claim |
 | Measures timing or power on the device | No | The Python reference is not constant-time (Phase 3) |
 | Exploits weak randomness | No | The proof assumes ideal randomness; Phase 1's entropy work backs it |
-| Benefits from a bug that reuses a key or tag slice | No | One-time use is assumed; crash-safe erasure is Phase 3 |
+| Benefits from a bug that reuses a key or tag slice | No | One-time use is assumed by the proof. The write-ahead journal and a crash test (10,000 kill points, 0 invariant failures) back it, but tests are not proof |
 | Holds the pre-shared key, or the device | No | Out of scope |
+| Learns the pre-shared key later and reads past recorded traffic | Not claimed | The key only authenticates and the one-time keys are wiped, so past traffic should still rest on LWE. This is outside the model, and Python cannot guarantee that every copy is erased |
+| Recorded the exchange of the pre-shared key | No | The setup channel is outside the scheme. In person, or by QR code from the server's own screen, there is nothing to record |
 | Learns message length from envelope size | No | Block count is visible |
 
 ## Open points and credits
 
-- **Tightness.** Whether the factor 160 × C can be reduced is open; the Stack Exchange answerer knew of no tighter reduction for multi-secret LWE with a shared matrix.
-- **To fix in SPEC.md:** the Encode map and its decryption-failure probability (computed, not simulated), ε\_WC from the tag family's parameters, and the inner tag's keying.
-- **To check in the estimator script:** 896 samples per secret.
+- **Tightness.** Whether the factor 192 × C can be reduced is open; the Stack Exchange answerer knew of no tighter reduction for multi-secret LWE with a shared matrix.
+- **Done:** SPEC.md (Encode map, decryption failure computed exactly, ε\_WC from the tag parameters, inner-tag keying) and the estimator run with 896 samples per secret.
 - **Lean.** The hybrid step is machine-checked: `lean/Hybrid.lean` proves the telescoping bound, the step count 128C + 64C = 192C and the total bound with the integrity hop (Lean 4.36.0 with Mathlib, 11 Dec 2026, no `sorry`). The reductions behind each single step remain pen and paper.
 
 **Credits.** The shared-A hybrid argument and the multi-secret view of the key matrix were confirmed by Haotian Yin in an answer on Cryptography Stack Exchange. Written with Claude Opus 5.5 and Mistral.
