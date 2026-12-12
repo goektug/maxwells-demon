@@ -241,6 +241,9 @@ Opened on 10 December 2026 unless stated; notes on each in [docs/study/](docs/st
 - morluto. REA. https://github.com/morluto/rea
 - usestrix. Strix. https://github.com/usestrix/strix
 - Liquid AI. LFM3-1.7B. https://huggingface.co/LiquidAI/LFM3-1.7B
+- Qwen team (Alibaba). Qwen4-35B-A3B, Apache 2.0; run locally in Unsloth's UD-Q3_K_XL quantization as the model behind Strix (used 12 December 2026). https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF and https://unsloth.ai/docs/models/qwen4
+- ggml-org. llama.cpp (llama-server, built from source). https://github.com/ggml-org/llama.cpp
+- Ollama. https://ollama.com
 
 ---
 
