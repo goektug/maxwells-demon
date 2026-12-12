@@ -272,7 +272,7 @@ python3 mdemon.py receive --profile ~/maxwell --key-out key.bin --envelope-in en
 # sender: seal the message with that key
 python3 mdemon.py send --profile ~/sender --key key.bin --message-file note.txt --envelope-out envelope.bin</code></pre>
   <p class="column">Only <code>key.bin</code> and <code>envelope.bin</code> travel. The pre-shared secret moves once, in person, and the journal never leaves its machine. The README has the full rules.</p>
-  <p class="column">It is meant against <em>harvest now, decrypt later</em>: traffic recorded today should stay confidential against a later quantum attacker who never held the pre-shared key, as long as LWE is hard at these parameters. The proofs for this are written but not yet checked by anyone outside the project. The key exchange itself is outside the scheme: done in person, or by QR code from the server's own screen, it leaves nothing to record.</p>
+  <p class="column">It is meant against <em>harvest now, decrypt later</em>: traffic recorded today should stay confidential against a later quantum attacker who never held the pre-shared key, as long as LWE is hard at these parameters. Only the contents are protected: when messages are sent and roughly how large they are stays visible to anyone recording. The proofs for this are written but not yet checked by anyone outside the project. The key exchange itself is outside the scheme: done in person, by QR code from the server's own screen, or generated there like an API key without crossing the network, it leaves nothing to record.</p>
   <h3>What is in the repository</h3>
   <table>
     <tbody>
