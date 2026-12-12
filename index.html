@@ -146,7 +146,7 @@
 <header class="hero">
   <h1>Maxwell's Demon</h1>
   <p class="lede">A post-quantum encryption scheme built from scratch, on plain LWE, with an experimental Ising-automaton puzzle beside it.</p>
-  <p class="status">Research prototype. The design was reviewed on the NIST PQC Forum; nobody outside has checked the proofs yet. Please attack it, and do not protect real data with it.</p>
+  <p class="status">Research prototype. Nobody outside the project has checked the design or the proofs yet. Please attack it, and do not protect real data with it.</p>
   <section class="questions" aria-labelledby="open-questions">
     <h2 id="open-questions">Open questions</h2>
     <ol>
@@ -395,7 +395,7 @@ function eaStep(c, L, Q, out, g0, g1) {
 <section aria-labelledby="limits">
   <h2 id="limits">What it is not, yet</h2>
   <ul class="limits">
-    <li>Reviewed. The design was reviewed on the NIST PQC Forum, but nobody outside has checked the proofs yet. They cover many conversations against an outsider, not an insider.</li>
+    <li>Reviewed. Nobody outside the project has checked the design or the proofs yet. The proofs cover many conversations against an outsider, not an insider.</li>
     <li>Independently costed. The attack costs come from our own run of the community lattice estimator, not from an outside review.</li>
     <li>Free of meetings. Trust rests on a secret shared in person, used up at 96 bytes per conversation.</li>
     <li>Immune to nuisance. A flood of junk envelopes can hold back a key's genuine envelope while it lasts. The per-key rate limit drops the junk cheaply and the key survives.</li>

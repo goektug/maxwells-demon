@@ -43,7 +43,7 @@ The second law says sorting is never free: someone pays. Escalation is the exper
 | **Physics** | None: plain 1-bit encoding (q/8 or 5q/8); the physics lives in the puzzle | A frustrated Ising automaton whose coupling comes from K_d |
 | **Run it** | `mdemon.py` (assess, setup, receive, send) | `experiments/escalation/escalation.py` |
 
-You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption counts failed tags and erases a key after 8. Reviewers on the NIST PQC Forum pointed out that this erasure is itself a denial-of-service lever, so any puzzle in front of it has to be judged against that threat, not assumed to solve it. How that could work, and what it would take: **[docs/ESCALATION.md](docs/ESCALATION.md)**.
+You can use the encryption without ever running the experiment, and the experiment never touches your keys or messages. They meet at one point, so far only on paper: the encryption rate-limits failed tags per key (8 at once, then 1 per second) and erases a key after 2^17 of them. That limit is itself a denial-of-service lever, so any puzzle in front of it has to be judged against that threat, not assumed to solve it. How that could work, and what it would take: **[docs/ESCALATION.md](docs/ESCALATION.md)**.
 
 ## The frustrated Ising model
 
@@ -142,7 +142,7 @@ maxwells-demon/
 
 This is a research project, so every source it relies on is listed here. Entries with a DOI were checked against Crossref on 10 December 2026 (title, authors, year; none is marked retracted); arXiv entries against arXiv. Entries marked *no DOI* are conference papers or reports without one. Web sources were opened on the date given.
 
-<!-- Reviewers on the NIST PQC Forum are named here once they have agreed (question asked in the December report). -->
+<!-- People who gave feedback are named here only once they have agreed. -->
 
 ### Lattices and LWE
 
